@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin Ticket Management Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --blue:#1a237e;--blue2:#283593;--blue3:#3949ab;--blue-lt:#e8eaf6;
+  --green:#2e7d32;--green-lt:#e8f5e9;
+  --orange:#e65100;--orange-lt:#fff3e0;
+  --red:#b71c1c;--red-lt:#fce4ec;
+  --gray:#f4f6fb;--border:#e0e3ef;
+  --purchase:#6a1b9a;--purchase-lt:#f3e5f5;
+  --transport:#0277bd;--transport-lt:#e1f5fe;
+  --general:#2e7d32;--general-lt:#e8f5e9;
+  --teal:#00695c;--teal-lt:#e0f2f1;
+  --escalated:#bf360c;--escalated-lt:#fbe9e7;
+}
+body{font-family:'Segoe UI',sans-serif;background:var(--gray);color:#333;min-height:100vh;}
+
+/* ── LOGIN ─────────────────────────────────── */
+#login-screen{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100vh;background:linear-gradient(135deg,#1a237e 0%,#4a148c 100%);
+}
+.login-box{background:white;border-radius:16px;padding:40px 44px;width:420px;box-shadow:0 8px 32px rgba(0,0,0,0.25);}
+.login-logo{font-size:2rem;text-align:center;margin-bottom:10px;}
+.login-box h1{color:var(--blue);font-size:1.35rem;text-align:center;margin-bottom:4px;}
+.login-box p{color:#888;font-size:0.83rem;text-align:center;margin-bottom:24px;}
+.login-label{display:block;font-size:0.8rem;font-weight:600;color:#555;margin-bottom:8px;}
+.login-roles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;}
+.role-chip{
+  padding:9px 18px;border-radius:20px;border:2px solid var(--border);
+  cursor:pointer;font-size:0.82rem;font-weight:600;transition:all 0.2s;background:white;
+  display:flex;align-items:center;gap:6px;
+}
+.role-chip:hover{border-color:var(--blue3);color:var(--blue3);}
+.role-chip.selected{background:var(--blue);color:white;border-color:var(--blue);}
+.role-chip.c-purchase.selected{background:var(--purchase);border-color:var(--purchase);}
+.role-chip.c-transport.selected{background:var(--transport);border-color:var(--transport);}
+.role-chip.c-general.selected{background:var(--general);border-color:var(--general);}
+.btn-login{
+  width:100%;background:var(--blue);color:white;border:none;padding:12px;
+  border-radius:8px;font-size:1rem;font-weight:600;cursor:pointer;transition:background 0.2s;
+}
+.btn-login:hover{background:var(--blue2);}
+.login-hint{margin-top:14px;font-size:0.78rem;color:#bbb;text-align:center;}
+
+/* ── SHELL ─────────────────────────────────── */
+#app{display:none;}
+header{
+  background:linear-gradient(135deg,var(--blue),#4a148c);
+  color:white;padding:12px 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  box-shadow:0 2px 8px rgba(0,0,0,0.2);position:sticky;top:0;z-index:50;
+}
+.hdr-left{display:flex;align-items:center;gap:10px;}
+.hdr-left h1{font-size:1.1rem;font-weight:700;}
+.hdr-left .role-tag{
+  background:rgba(255,255,255,0.18);border-radius:20px;
+  padding:3px 12px;font-size:0.76rem;
+}
+.hdr-right{display:flex;align-items:center;gap:12px;}
+.hdr-date{font-size:0.78rem;opacity:0.75;}
+.btn-logout{
+  background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);
+  color:white;padding:5px 13px;border-radius:6px;cursor:pointer;font-size:0.8rem;
+}
+.btn-logout:hover{background:rgba(255,255,255,0.25);}
+
+/* ── MAIN ───────────────────────────────────── */
+.main{padding:20px 24px 80px;}
+
+/* ── BUTTONS ────────────────────────────────── */
+.btn{padding:8px 16px;border:none;border-radius:7px;cursor:pointer;font-size:0.84rem;font-weight:600;transition:all 0.2s;}
+.btn-primary{background:var(--blue3);color:white;} .btn-primary:hover{background:var(--blue);}
+.btn-success{background:var(--green);color:white;} .btn-success:hover{background:#1b5e20;}
+.btn-ghost{background:#f0f0f0;color:#555;} .btn-ghost:hover{background:#e0e0e0;}
+.btn-danger{background:var(--red-lt);color:var(--red);border:1px solid #ef9a9a;}
+.btn-sm{padding:5px 11px;font-size:0.78rem;}
+
+/* ── KPI CARDS ──────────────────────────────── */
+.kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px;}
+.kpi-card{
+  flex:1;min-width:130px;background:white;border-radius:10px;
+  padding:14px 16px;box-shadow:0 1px 6px rgba(0,0,0,0.07);
+  border-left:5px solid #ccc;cursor:default;transition:transform 0.15s;
+}
+.kpi-card:hover{transform:translateY(-2px);}
+.kpi-card h4{font-size:0.68rem;text-transform:uppercase;color:#999;margin-bottom:6px;letter-spacing:0.4px;}
+.kpi-card .kn{font-size:1.9rem;font-weight:700;line-height:1;}
+.kpi-card .ksub{font-size:0.72rem;color:#bbb;margin-top:4px;}
+.kpi-total   {border-color:var(--blue3);} .kpi-total   .kn{color:var(--blue3);}
+.kpi-open    {border-color:#f57c00;}      .kpi-open    .kn{color:#f57c00;}
+.kpi-inprog  {border-color:#0277bd;}      .kpi-inprog  .kn{color:#0277bd;}
+.kpi-resolved{border-color:var(--green);} .kpi-resolved .kn{color:var(--green);}
+.kpi-escalated{border-color:var(--escalated);} .kpi-escalated .kn{color:var(--escalated);}
+.kpi-purchase {border-color:var(--purchase);} .kpi-purchase  .kn{color:var(--purchase);}
+.kpi-transport{border-color:var(--transport);} .kpi-transport .kn{color:var(--transport);}
+.kpi-general  {border-color:var(--general);}   .kpi-general   .kn{color:var(--general);}
+
+/* ── SECTION HEADER ─────────────────────────── */
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.section-hdr h2{font-size:1rem;font-weight:700;color:var(--blue2);}
+.section-hdr span{font-size:0.8rem;color:#999;}
+
+/* ── TREND CHART ────────────────────────────── */
+.chart-box{
+  background:white;border-radius:12px;padding:18px 22px;
+  box-shadow:0 1px 6px rgba(0,0,0,0.07);margin-bottom:20px;
+}
+.chart-box h3{font-size:0.88rem;font-weight:700;color:var(--blue2);margin-bottom:12px;}
+.chart-legend{display:flex;gap:18px;margin-bottom:10px;}
+.chart-legend span{font-size:0.75rem;display:flex;align-items:center;gap:5px;}
+.leg-dot{width:10px;height:10px;border-radius:2px;display:inline-block;}
+.chart-svg-wrap{overflow-x:auto;}
+svg.trend-chart{display:block;}
+
+/* ── FILTER TOOLBAR ─────────────────────────── */
+.filter-bar{
+  background:white;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,0.07);
+  padding:12px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;
+}
+.filter-bar input,.filter-bar select{
+  padding:7px 11px;border:1.5px solid var(--border);border-radius:7px;
+  font-size:0.83rem;outline:none;background:white;
+}
+.filter-bar input:focus,.filter-bar select:focus{border-color:var(--blue3);}
+.filter-bar input{width:200px;}
+.filter-bar label{font-size:0.78rem;color:#888;}
+.filter-count{font-size:0.8rem;color:#999;margin-left:auto;}
+
+/* ── TICKET TABLE ───────────────────────────── */
+.table-wrap{background:white;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,0.07);overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:0.84rem;}
+thead th{
+  background:var(--blue);color:white;padding:10px 13px;text-align:left;
+  white-space:nowrap;cursor:pointer;user-select:none;
+}
+thead th:hover{background:var(--blue2);}
+thead th.sort-asc::after{content:' ▲';font-size:0.65rem;}
+thead th.sort-desc::after{content:' ▼';font-size:0.65rem;}
+tbody tr{border-bottom:1px solid #f0f0f0;transition:background 0.12s;}
+tbody tr:hover{background:#f7f8fc;cursor:pointer;}
+tbody td{padding:9px 13px;vertical-align:middle;}
+.no-data{text-align:center;padding:36px;color:#ccc;font-size:0.93rem;}
+
+/* ── BADGES ─────────────────────────────────── */
+.badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:0.73rem;font-weight:700;white-space:nowrap;}
+.cat-Purchase     {background:var(--purchase-lt);color:var(--purchase);}
+.cat-Transport    {background:var(--transport-lt);color:var(--transport);}
+.cat-General-Admin{background:var(--general-lt);color:var(--general);}
+.pri-High  {background:#fce4ec;color:#c62828;}
+.pri-Medium{background:#fff3e0;color:#e65100;}
+.pri-Low   {background:#e8f5e9;color:#2e7d32;}
+.sts-Open        {background:#fff3e0;color:#e65100;}
+.sts-In-Progress {background:#e3f2fd;color:#1565c0;}
+.sts-Resolved    {background:var(--green-lt);color:var(--green);}
+.sts-Closed      {background:#f5f5f5;color:#757575;}
+.sts-Escalated   {background:var(--escalated-lt);color:var(--escalated);}
+
+/* ── EXEC TICKET PANEL ──────────────────────── */
+.exec-panel{background:white;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,0.08);overflow:hidden;margin-bottom:20px;}
+.exec-panel-hdr{
+  padding:14px 20px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid var(--border);
+}
+.exec-panel-hdr h3{font-size:1rem;font-weight:700;display:flex;align-items:center;gap:8px;}
+.exec-panel-body{padding:16px 20px;}
+.ticket-card{
+  border:1.5px solid var(--border);border-radius:9px;padding:13px 15px;
+  margin-bottom:10px;transition:box-shadow 0.15s,border-color 0.15s;cursor:pointer;background:white;
+}
+.ticket-card:hover{box-shadow:0 3px 12px rgba(0,0,0,0.1);border-color:#b3baf5;}
+.ticket-card-top{display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap;}
+.ticket-id{font-size:0.73rem;font-weight:700;color:#888;font-family:monospace;}
+.ticket-title{font-size:0.9rem;font-weight:600;flex:1;}
+.ticket-card-bot{display:flex;align-items:center;gap:10px;font-size:0.76rem;color:#999;flex-wrap:wrap;}
+.tc-sep{color:#ddd;}
+
+/* ── FAB ────────────────────────────────────── */
+.fab{
+  position:fixed;bottom:28px;right:28px;
+  width:54px;height:54px;border-radius:50%;background:var(--blue3);color:white;
+  border:none;font-size:1.6rem;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,0.25);
+  display:flex;align-items:center;justify-content:center;transition:background 0.2s,transform 0.15s;
+  z-index:100;
+}
+.fab:hover{background:var(--blue);transform:scale(1.08);}
+
+/* ── MODAL ──────────────────────────────────── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:200;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal{
+  background:white;border-radius:14px;padding:28px 32px;width:560px;
+  box-shadow:0 8px 32px rgba(0,0,0,0.22);max-height:90vh;overflow-y:auto;
+}
+.modal-lg{width:680px;}
+.modal h2{font-size:1.05rem;color:var(--blue);margin-bottom:18px;display:flex;align-items:center;gap:8px;}
+.form-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+.fg{flex:1;min-width:160px;}
+.fg label{display:block;font-size:0.77rem;font-weight:600;color:#555;margin-bottom:4px;}
+.fg input,.fg select,.fg textarea{
+  width:100%;padding:8px 11px;border:1.5px solid var(--border);
+  border-radius:7px;font-size:0.87rem;outline:none;transition:border 0.2s;background:white;
+}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--blue3);}
+.fg textarea{resize:vertical;min-height:70px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;border-top:1px solid #f0f0f0;padding-top:14px;}
+
+/* ── TICKET DETAIL VIEW ─────────────────────── */
+.detail-hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:16px;gap:12px;}
+.detail-hdr-left h3{font-size:1rem;font-weight:700;color:#222;margin-bottom:6px;}
+.detail-hdr-left .tid{font-size:0.8rem;color:#999;font-family:monospace;}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-bottom:16px;}
+.detail-field label{font-size:0.72rem;text-transform:uppercase;color:#999;letter-spacing:0.4px;margin-bottom:3px;display:block;}
+.detail-field p{font-size:0.88rem;font-weight:600;color:#333;}
+.detail-desc{background:#f8f9ff;border-radius:8px;padding:12px 14px;font-size:0.85rem;color:#444;line-height:1.6;margin-bottom:14px;}
+.history-list{max-height:180px;overflow-y:auto;}
+.history-item{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #f5f5f5;font-size:0.8rem;}
+.history-item:last-child{border-bottom:none;}
+.history-dot{width:8px;height:8px;border-radius:50%;background:var(--blue3);margin-top:4px;flex-shrink:0;}
+.history-txt{flex:1;}
+.history-txt strong{color:#333;}
+.history-txt .hdate{color:#bbb;font-size:0.73rem;}
+.section-label{font-size:0.72rem;text-transform:uppercase;font-weight:700;color:var(--blue2);letter-spacing:0.5px;margin-bottom:8px;margin-top:14px;}
+.status-update-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
+.status-update-row .fg{flex:1;min-width:140px;}
+
+/* ── TOAST ──────────────────────────────────── */
+#toast{
+  position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+  background:#323232;color:white;padding:9px 22px;border-radius:24px;
+  font-size:0.88rem;opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:999;
+}
+#toast.show{opacity:1;}
+
+/* ── DEPT STRIP ─────────────────────────────── */
+.dept-strip{height:4px;border-radius:2px;margin-bottom:18px;}
+.dept-strip.purchase {background:var(--purchase);}
+.dept-strip.transport{background:var(--transport);}
+.dept-strip.general  {background:var(--general);}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">🎫</div>
+    <h1>Ticket Management Dashboard</h1>
+    <p>Administration — Purchase · Transport · General Admin</p>
+    <label class="login-label">Select your role to continue</label>
+    <div class="login-roles" id="role-chips"></div>
+    <button class="btn-login" onclick="doLogin()">Enter Dashboard</button>
+    <p class="login-hint">Open the shared URL, select your role, and start working. All data syncs live across your entire team via Supabase.</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <div class="hdr-left">
+      <span style="font-size:1.3rem;">🎫</span>
+      <h1>Ticket Dashboard</h1>
+      <span class="role-tag" id="hdr-role-tag"></span>
+    </div>
+    <div class="hdr-right">
+      <span class="hdr-date" id="hdr-date"></span>
+      <button class="btn-logout" onclick="doLogout()">⬅ Logout</button>
+    </div>
+  </header>
+  <div class="main" id="main"></div>
+</div>
+
+<!-- FAB -->
+<button class="fab" id="fab" onclick="openRaiseModal()" title="Raise New Ticket">+</button>
+
+<!-- RAISE TICKET MODAL -->
+<div class="overlay" id="raise-overlay">
+  <div class="modal">
+    <h2>🎫 Raise New Ticket</h2>
+    <div class="form-row">
+      <div class="fg" style="flex:2">
+        <label>Title / Subject *</label>
+        <input type="text" id="rt-title" placeholder="Brief description of the issue"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="fg">
+        <label>Category</label>
+        <select id="rt-category">
+          <option value="Purchase">Purchase</option>
+          <option value="Transport">Transport</option>
+          <option value="General Admin">General Admin</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Priority</label>
+        <select id="rt-priority">
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="fg">
+        <label>Assign To (optional)</label>
+        <input type="text" id="rt-assigned" placeholder="Name or team"/>
+      </div>
+      <div class="fg">
+        <label>Due Date (optional)</label>
+        <input type="date" id="rt-due"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="fg">
+        <label>Description</label>
+        <textarea id="rt-desc" placeholder="Detailed description, steps, impact…"></textarea>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeRaiseModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitTicket()">Submit Ticket</button>
+    </div>
+  </div>
+</div>
+
+<!-- VIEW / EDIT TICKET MODAL -->
+<div class="overlay" id="view-overlay">
+  <div class="modal modal-lg">
+    <div id="view-content"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeViewModal()">Close</button>
+      <button class="btn btn-primary" id="view-save-btn" onclick="saveTicketUpdate()" style="display:none">Save Update</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ─── CONSTANTS ──────────────────────────────────────────────────
+const ROLES = [
+  {id:'lead',  label:'Admin Lead',          icon:'👑', color:'#1a237e',  cls:''},
+  {id:'exec1', label:'Purchase Executive',  icon:'🛒', color:'#6a1b9a',  cls:'c-purchase', dept:'Purchase'},
+  {id:'exec2', label:'Transport Executive', icon:'🚌', color:'#0277bd',  cls:'c-transport', dept:'Transport'},
+  {id:'exec3', label:'General Admin Exec',  icon:'🏢', color:'#2e7d32',  cls:'c-general',   dept:'General Admin'},
+];
+const STATUSES   = ['Open','In Progress','Resolved','Closed','Escalated'];
+const PRIORITIES = ['High','Medium','Low'];
+const CATEGORIES = ['Purchase','Transport','General Admin'];
+
+// ─── STATE ──────────────────────────────────────────────────────
+let currentRole = null;
+let viewingTicketId = null;
+let sortCol = 'createdAt';
+let sortDir = 'desc';
+let filterSearch = '';
+let filterStatus = '';
+let filterPriority = '';
+let filterCategory = '';
+let filterExec = '';
+
+// ─── SUPABASE INIT ───────────────────────────────────────────────
+const SUPABASE_URL = 'https://vhwtnucqtlyyfsqcimgx.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZod3RudWNxdGx5eWZzcWNpbWd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNTA4MzAsImV4cCI6MjA5NTYyNjgzMH0.aXGlKuT3kWPzctCAlOau3knnneaik3E2KnjoxNq8i-M';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ─── IN-MEMORY CACHE ─────────────────────────────────────────────
+let ticketsCache = [];
+
+// DB row (snake_case) → JS object (camelCase)
+function dbToTicket(r){
+  return {
+    id:r.id, title:r.title, description:r.description||'',
+    category:r.category, priority:r.priority, status:r.status,
+    raisedBy:r.raised_by, raisedByLabel:r.raised_by_label,
+    assignedTo:r.assigned_to||'', date:r.date, dueDate:r.due_date||'',
+    resolutionNotes:r.resolution_notes||'', resolvedDate:r.resolved_date||'',
+    history:r.history||[],
+    createdAt:new Date(r.created_at).getTime(),
+    updatedAt:new Date(r.updated_at).getTime(),
+  };
+}
+
+// JS object (camelCase) → DB row (snake_case)
+function ticketToDb(t){
+  return {
+    id:t.id, title:t.title, description:t.description||'',
+    category:t.category, priority:t.priority, status:t.status,
+    raised_by:t.raisedBy, raised_by_label:t.raisedByLabel,
+    assigned_to:t.assignedTo||null, date:t.date,
+    due_date:t.dueDate||null, resolution_notes:t.resolutionNotes||'',
+    resolved_date:t.resolvedDate||null, history:t.history||[],
+  };
+}
+
+function loadTickets(){ return ticketsCache; }
+
+async function fetchTickets(){
+  const {data,error} = await db.from('tickets').select('*').order('created_at',{ascending:false});
+  if(error){ toast('⚠ DB error: '+error.message); return; }
+  ticketsCache = (data||[]).map(dbToTicket);
+  renderMain();
+}
+
+function genId(){
+  const d = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const todayCount = ticketsCache.filter(t=>t.date===todayStr()).length;
+  return 'TKT-'+d+'-'+String(todayCount+1).padStart(3,'0');
+}
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function fmtDate(s){ if(!s) return '—'; const d=new Date(s); return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}); }
+function fmtTs(ts){ if(!ts) return '—'; const d=new Date(ts); return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}); }
+
+// ─── TOAST ──────────────────────────────────────────────────────
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2500);
+}
+
+// ─── LOGIN ──────────────────────────────────────────────────────
+function buildLoginChips(){
+  document.getElementById('role-chips').innerHTML = ROLES.map(r=>`
+    <div class="role-chip ${r.cls}" data-id="${r.id}" onclick="selectRole('${r.id}')">
+      ${r.icon} ${r.label}
+    </div>`).join('');
+}
+
+function selectRole(id){
+  currentRole = ROLES.find(r=>r.id===id);
+  document.querySelectorAll('.role-chip').forEach(c=>{
+    c.classList.toggle('selected', c.dataset.id===id);
+  });
+}
+
+async function doLogin(){
+  if(!currentRole){ toast('Please select a role'); return; }
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('hdr-role-tag').textContent = currentRole.icon+' '+currentRole.label;
+  document.getElementById('hdr-date').textContent = new Date().toLocaleDateString('en-IN',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+
+  // Pre-set category for exec
+  if(currentRole.dept) document.getElementById('rt-category').value = currentRole.dept;
+
+  document.getElementById('fab').style.display='flex';
+
+  // Show loading state
+  document.getElementById('main').innerHTML = `
+    <div style="text-align:center;padding:80px 20px;color:#999;">
+      <div style="font-size:2rem;margin-bottom:12px;">⏳</div>
+      <div>Loading tickets from database…</div>
+    </div>`;
+
+  // Seed demo on first run, then fetch
+  await seedDemo();
+  await fetchTickets();
+
+  // Real-time subscription — auto-refresh when anyone changes data
+  db.channel('tickets-live')
+    .on('postgres_changes',{event:'*',schema:'public',table:'tickets'}, ()=>{ fetchTickets(); })
+    .subscribe();
+}
+
+function doLogout(){
+  currentRole=null;
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.querySelectorAll('.role-chip').forEach(c=>c.classList.remove('selected'));
+  resetFilters();
+}
+
+// ─── MAIN RENDER ────────────────────────────────────────────────
+function renderMain(){
+  if(!currentRole) return;
+  if(currentRole.id === 'lead') renderLead();
+  else renderExec();
+}
+
+// ─── EXEC VIEW ──────────────────────────────────────────────────
+function renderExec(){
+  const all = loadTickets();
+  const mine = all.filter(t=>t.raisedBy===currentRole.id);
+  const open = mine.filter(t=>t.status==='Open').length;
+  const inprog = mine.filter(t=>t.status==='In Progress').length;
+  const resolved = mine.filter(t=>['Resolved','Closed'].includes(t.status)).length;
+  const escalated = mine.filter(t=>t.status==='Escalated').length;
+  const deptCls = (currentRole.dept||'General Admin').toLowerCase().replace(' ','');
+
+  document.getElementById('main').innerHTML = `
+    <div class="dept-strip ${deptCls}"></div>
+
+    <div class="kpi-row">
+      <div class="kpi-card kpi-total"><h4>My Tickets</h4><div class="kn">${mine.length}</div><div class="ksub">All time</div></div>
+      <div class="kpi-card kpi-open"><h4>Open</h4><div class="kn">${open}</div><div class="ksub">Awaiting action</div></div>
+      <div class="kpi-card kpi-inprog"><h4>In Progress</h4><div class="kn">${inprog}</div><div class="ksub">Being worked on</div></div>
+      <div class="kpi-card kpi-resolved"><h4>Resolved</h4><div class="kn">${resolved}</div><div class="ksub">Completed</div></div>
+      <div class="kpi-card kpi-escalated"><h4>Escalated</h4><div class="kn">${escalated}</div><div class="ksub">Needs attention</div></div>
+    </div>
+
+    <div class="section-hdr">
+      <h2>${currentRole.icon} My Tickets — ${currentRole.label}</h2>
+      <span>${mine.length} ticket${mine.length!==1?'s':''}</span>
+    </div>
+
+    <div id="exec-ticket-list">
+      ${mine.length===0
+        ? `<div style="background:white;border-radius:10px;padding:40px;text-align:center;color:#bbb;box-shadow:0 1px 6px rgba(0,0,0,0.07);">
+             No tickets raised yet.<br><small>Click <strong>+</strong> to raise your first ticket.</small>
+           </div>`
+        : mine.sort((a,b)=>b.createdAt-a.createdAt).map(t=>ticketCard(t)).join('')
+      }
+    </div>
+  `;
+}
+
+function ticketCard(t){
+  const catClass = 'cat-'+t.category.replace(/ /g,'-');
+  const priClass  = 'pri-'+t.priority;
+  const stsClass  = 'sts-'+t.status.replace(/ /g,'-');
+  const isEsc = t.status==='Escalated';
+  return `
+    <div class="ticket-card ${isEsc?'style="border-color:#ef9a9a;"':''}" onclick="openViewModal('${t.id}')">
+      <div class="ticket-card-top">
+        <span class="ticket-id">${t.id}</span>
+        <span class="badge ${catClass}">${t.category}</span>
+        <span class="badge ${priClass}">${t.priority}</span>
+        <span class="badge ${stsClass}">${t.status}</span>
+        <span class="ticket-title">${t.title}</span>
+      </div>
+      <div class="ticket-card-bot">
+        <span>📅 Raised: ${fmtDate(t.date)}</span>
+        <span class="tc-sep">|</span>
+        <span>${t.dueDate ? '⏰ Due: '+fmtDate(t.dueDate) : 'No due date'}</span>
+        <span class="tc-sep">|</span>
+        <span>${t.assignedTo ? '👤 '+t.assignedTo : 'Unassigned'}</span>
+      </div>
+    </div>`;
+}
+
+// ─── LEAD VIEW ──────────────────────────────────────────────────
+function renderLead(){
+  const all = loadTickets();
+  const total    = all.length;
+  const open     = all.filter(t=>t.status==='Open').length;
+  const inprog   = all.filter(t=>t.status==='In Progress').length;
+  const resolved = all.filter(t=>['Resolved','Closed'].includes(t.status)).length;
+  const escalated= all.filter(t=>t.status==='Escalated').length;
+  const purchase = all.filter(t=>t.category==='Purchase').length;
+  const transport= all.filter(t=>t.category==='Transport').length;
+  const general  = all.filter(t=>t.category==='General Admin').length;
+
+  document.getElementById('main').innerHTML = `
+    <div class="kpi-row">
+      <div class="kpi-card kpi-total"><h4>Total Tickets</h4><div class="kn">${total}</div><div class="ksub">All departments</div></div>
+      <div class="kpi-card kpi-open"><h4>Open</h4><div class="kn">${open}</div><div class="ksub">Awaiting action</div></div>
+      <div class="kpi-card kpi-inprog"><h4>In Progress</h4><div class="kn">${inprog}</div><div class="ksub">Active</div></div>
+      <div class="kpi-card kpi-resolved"><h4>Resolved</h4><div class="kn">${resolved}</div><div class="ksub">Completed</div></div>
+      <div class="kpi-card kpi-escalated"><h4>Escalated</h4><div class="kn">${escalated}</div><div class="ksub">Critical</div></div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi-card kpi-purchase"><h4>🛒 Purchase</h4><div class="kn">${purchase}</div><div class="ksub">Dept tickets</div></div>
+      <div class="kpi-card kpi-transport"><h4>🚌 Transport</h4><div class="kn">${transport}</div><div class="ksub">Dept tickets</div></div>
+      <div class="kpi-card kpi-general"><h4>🏢 General Admin</h4><div class="kn">${general}</div><div class="ksub">Dept tickets</div></div>
+      <div class="kpi-card" style="border-color:#9e9e9e;">
+        <h4>Resolution Rate</h4>
+        <div class="kn" style="color:${total>0&&resolved/total>=0.7?'var(--green)':'#f57c00'}">${total>0?Math.round(resolved/total*100):0}%</div>
+        <div class="ksub">${resolved} of ${total} resolved</div>
+      </div>
+    </div>
+
+    ${buildTrendChart(all)}
+
+    <div class="filter-bar">
+      <input type="text" id="f-search" placeholder="🔍 Search tickets…" value="${filterSearch}" oninput="applyFilters()"/>
+      <select id="f-exec" onchange="applyFilters()">
+        <option value="">All Executives</option>
+        ${ROLES.filter(r=>r.id!=='lead').map(r=>`<option value="${r.id}" ${filterExec===r.id?'selected':''}>${r.icon} ${r.label}</option>`).join('')}
+      </select>
+      <select id="f-status" onchange="applyFilters()">
+        <option value="">All Statuses</option>
+        ${STATUSES.map(s=>`<option value="${s}" ${filterStatus===s?'selected':''}>${s}</option>`).join('')}
+      </select>
+      <select id="f-priority" onchange="applyFilters()">
+        <option value="">All Priorities</option>
+        ${PRIORITIES.map(p=>`<option value="${p}" ${filterPriority===p?'selected':''}>${p}</option>`).join('')}
+      </select>
+      <select id="f-cat" onchange="applyFilters()">
+        <option value="">All Categories</option>
+        ${CATEGORIES.map(c=>`<option value="${c}" ${filterCategory===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+      <button class="btn btn-ghost btn-sm" onclick="resetFilters();renderMain()">Reset</button>
+      <span class="filter-count" id="filter-count"></span>
+    </div>
+
+    <div id="lead-table-wrap"></div>
+  `;
+  renderTable(all);
+}
+
+function applyFilters(){
+  filterSearch   = document.getElementById('f-search')?.value.toLowerCase()||'';
+  filterExec     = document.getElementById('f-exec')?.value||'';
+  filterStatus   = document.getElementById('f-status')?.value||'';
+  filterPriority = document.getElementById('f-priority')?.value||'';
+  filterCategory = document.getElementById('f-cat')?.value||'';
+  renderTable(ticketsCache);
+}
+
+function resetFilters(){
+  filterSearch=filterExec=filterStatus=filterPriority=filterCategory='';
+}
+
+function renderTable(all){
+  let data = all.filter(t=>{
+    if(filterExec     && t.raisedBy!==filterExec) return false;
+    if(filterStatus   && t.status!==filterStatus) return false;
+    if(filterPriority && t.priority!==filterPriority) return false;
+    if(filterCategory && t.category!==filterCategory) return false;
+    if(filterSearch){
+      const hay = (t.id+t.title+t.description+t.raisedByLabel+t.assignedTo).toLowerCase();
+      if(!hay.includes(filterSearch)) return false;
+    }
+    return true;
+  });
+
+  // sort
+  data.sort((a,b)=>{
+    let av=a[sortCol]||'', bv=b[sortCol]||'';
+    if(typeof av==='number') return sortDir==='asc'?av-bv:bv-av;
+    return sortDir==='asc'?String(av).localeCompare(String(bv)):String(bv).localeCompare(String(av));
+  });
+
+  const fc = document.getElementById('filter-count');
+  if(fc) fc.textContent = `Showing ${data.length} of ${all.length} tickets`;
+
+  const wrap = document.getElementById('lead-table-wrap');
+  if(!wrap) return;
+
+  if(data.length===0){
+    wrap.innerHTML='<div class="table-wrap"><p class="no-data">No tickets match the current filters.</p></div>';
+    return;
+  }
+
+  const cols = [
+    {key:'id',        label:'Ticket ID'},
+    {key:'title',     label:'Title'},
+    {key:'category',  label:'Category'},
+    {key:'priority',  label:'Priority'},
+    {key:'status',    label:'Status'},
+    {key:'raisedByLabel',label:'Raised By'},
+    {key:'assignedTo',label:'Assigned To'},
+    {key:'date',      label:'Date Raised'},
+    {key:'dueDate',   label:'Due Date'},
+  ];
+
+  wrap.innerHTML = `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            ${cols.map(c=>`<th onclick="sortBy('${c.key}')" class="${sortCol===c.key?(sortDir==='asc'?'sort-asc':'sort-desc'):''}">${c.label}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>
+          ${data.map(t=>{
+            const catClass = 'cat-'+t.category.replace(/ /g,'-');
+            const priClass  = 'pri-'+t.priority;
+            const stsClass  = 'sts-'+t.status.replace(/ /g,'-');
+            const isEsc = t.status==='Escalated';
+            return `<tr onclick="openViewModal('${t.id}')" style="${isEsc?'background:#fff5f5;':''}">
+              <td style="font-family:monospace;font-size:0.78rem;color:#888">${t.id}</td>
+              <td style="max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${t.title}</td>
+              <td><span class="badge ${catClass}">${t.category}</span></td>
+              <td><span class="badge ${priClass}">${t.priority}</span></td>
+              <td><span class="badge ${stsClass}">${t.status}</span></td>
+              <td>${t.raisedByLabel||'—'}</td>
+              <td>${t.assignedTo||'—'}</td>
+              <td>${fmtDate(t.date)}</td>
+              <td>${fmtDate(t.dueDate)}</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+function sortBy(col){
+  if(sortCol===col) sortDir = sortDir==='asc'?'desc':'asc';
+  else { sortCol=col; sortDir='asc'; }
+  renderTable(ticketsCache);
+}
+
+// ─── TREND CHART ────────────────────────────────────────────────
+function buildTrendChart(all){
+  const days = 7;
+  const labels=[], raisedData=[], resolvedData=[];
+
+  for(let i=days-1;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const ds = d.toISOString().slice(0,10);
+    const label = d.toLocaleDateString('en-IN',{day:'2-digit',month:'short'});
+    labels.push(label);
+    raisedData.push(all.filter(t=>t.date===ds).length);
+    resolvedData.push(all.filter(t=>t.resolvedDate===ds).length);
+  }
+
+  const W=580, H=140, PAD={top:15,right:20,bottom:28,left:28};
+  const innerW=W-PAD.left-PAD.right;
+  const innerH=H-PAD.top-PAD.bottom;
+  const maxVal = Math.max(...raisedData,...resolvedData,1);
+  const barW = Math.floor(innerW/days*0.35);
+  const step  = innerW/days;
+
+  let bars='', dots='', line='', xLabels='', yLines='';
+
+  // Y grid lines
+  for(let i=0;i<=4;i++){
+    const y = PAD.top + innerH - (i/4)*innerH;
+    const val = Math.round(maxVal*(i/4));
+    yLines += `<line x1="${PAD.left}" y1="${y}" x2="${PAD.left+innerW}" y2="${y}" stroke="#f0f0f0" stroke-width="1"/>`;
+    yLines += `<text x="${PAD.left-4}" y="${y+4}" text-anchor="end" fill="#bbb" font-size="9">${val}</text>`;
+  }
+
+  // Bars and line
+  const linePoints=[];
+  for(let i=0;i<days;i++){
+    const cx = PAD.left + step*i + step/2;
+    const barH_r = raisedData[i]/maxVal*innerH || 0;
+    const barH_s = resolvedData[i]/maxVal*innerH || 0;
+    const barY_r = PAD.top + innerH - barH_r;
+    const barY_s = PAD.top + innerH - barH_s;
+
+    bars += `<rect x="${cx-barW-2}" y="${barY_r}" width="${barW}" height="${barH_r}" fill="#3949ab" rx="2" opacity="0.85"/>`;
+    bars += `<rect x="${cx+2}" y="${barY_s}" width="${barW}" height="${barH_s}" fill="#2e7d32" rx="2" opacity="0.8"/>`;
+    if(raisedData[i]>0) bars += `<text x="${cx-barW/2-2}" y="${barY_r-3}" text-anchor="middle" fill="#3949ab" font-size="9" font-weight="600">${raisedData[i]}</text>`;
+
+    const lineY = PAD.top + innerH - (raisedData[i]/maxVal*innerH);
+    linePoints.push(`${cx},${lineY}`);
+    dots += `<circle cx="${cx}" cy="${lineY}" r="3" fill="#3949ab"/>`;
+    xLabels += `<text x="${cx}" y="${H-4}" text-anchor="middle" fill="#999" font-size="9">${labels[i]}</text>`;
+  }
+
+  if(linePoints.length>1){
+    line=`<polyline points="${linePoints.join(' ')}" fill="none" stroke="#3949ab" stroke-width="1.5" stroke-dasharray="4,2" opacity="0.5"/>`;
+  }
+
+  return `
+    <div class="chart-box">
+      <h3>📈 Ticket Trend — Last 7 Days</h3>
+      <div class="chart-legend">
+        <span><span class="leg-dot" style="background:#3949ab"></span>Raised</span>
+        <span><span class="leg-dot" style="background:#2e7d32"></span>Resolved</span>
+      </div>
+      <div class="chart-svg-wrap">
+        <svg class="trend-chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+          ${yLines}
+          <line x1="${PAD.left}" y1="${PAD.top}" x2="${PAD.left}" y2="${PAD.top+innerH}" stroke="#e0e3ef" stroke-width="1"/>
+          <line x1="${PAD.left}" y1="${PAD.top+innerH}" x2="${PAD.left+innerW}" y2="${PAD.top+innerH}" stroke="#e0e3ef" stroke-width="1"/>
+          ${bars}${line}${dots}${xLabels}
+        </svg>
+      </div>
+    </div>`;
+}
+
+// ─── RAISE TICKET MODAL ─────────────────────────────────────────
+function openRaiseModal(){
+  if(currentRole?.dept) document.getElementById('rt-category').value = currentRole.dept;
+  document.getElementById('rt-title').value='';
+  document.getElementById('rt-desc').value='';
+  document.getElementById('rt-assigned').value='';
+  document.getElementById('rt-due').value='';
+  document.getElementById('raise-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('rt-title').focus(),100);
+}
+function closeRaiseModal(){ document.getElementById('raise-overlay').classList.remove('open'); }
+
+async function submitTicket(){
+  const title = document.getElementById('rt-title').value.trim();
+  if(!title){ toast('Please enter a ticket title'); document.getElementById('rt-title').focus(); return; }
+
+  const ticket = {
+    id:             genId(),
+    title,
+    description:    document.getElementById('rt-desc').value.trim(),
+    category:       document.getElementById('rt-category').value,
+    priority:       document.getElementById('rt-priority').value,
+    status:         'Open',
+    raisedBy:       currentRole.id,
+    raisedByLabel:  currentRole.icon+' '+currentRole.label,
+    assignedTo:     document.getElementById('rt-assigned').value.trim(),
+    date:           todayStr(),
+    dueDate:        document.getElementById('rt-due').value||'',
+    createdAt:      Date.now(),
+    updatedAt:      Date.now(),
+    resolvedDate:   '',
+    resolutionNotes:'',
+    history:[{ at:Date.now(), by:currentRole.label, action:'Ticket raised', status:'Open' }],
+  };
+
+  // Optimistic UI update
+  ticketsCache.unshift(ticket);
+  closeRaiseModal();
+  toast('⏳ Saving ticket…');
+  renderMain();
+
+  const {error} = await db.from('tickets').insert(ticketToDb(ticket));
+  if(error){
+    // Rollback optimistic update
+    ticketsCache = ticketsCache.filter(t=>t.id!==ticket.id);
+    toast('⚠ Failed to save: '+error.message);
+    renderMain();
+    return;
+  }
+  toast('✔ Ticket '+ticket.id+' raised!');
+}
+
+// ─── VIEW / EDIT TICKET MODAL ────────────────────────────────────
+function openViewModal(id){
+  viewingTicketId = id;
+  const t = ticketsCache.find(x=>x.id===id);
+  if(!t) return;
+
+  const isLead = currentRole.id==='lead';
+  const canEdit = isLead || t.raisedBy===currentRole.id;
+  const catClass = 'cat-'+t.category.replace(/ /g,'-');
+  const priClass  = 'pri-'+t.priority;
+  const stsClass  = 'sts-'+t.status.replace(/ /g,'-');
+
+  document.getElementById('view-content').innerHTML = `
+    <div class="detail-hdr">
+      <div class="detail-hdr-left">
+        <div class="tid">${t.id}</div>
+        <h3>${t.title}</h3>
+        <div style="display:flex;gap:7px;margin-top:7px;flex-wrap:wrap">
+          <span class="badge ${catClass}">${t.category}</span>
+          <span class="badge ${priClass}">${t.priority}</span>
+          <span class="badge ${stsClass}">${t.status}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="detail-grid">
+      <div class="detail-field"><label>Raised By</label><p>${t.raisedByLabel||'—'}</p></div>
+      <div class="detail-field"><label>Assigned To</label><p>${t.assignedTo||'—'}</p></div>
+      <div class="detail-field"><label>Date Raised</label><p>${fmtDate(t.date)}</p></div>
+      <div class="detail-field"><label>Due Date</label><p>${fmtDate(t.dueDate)}</p></div>
+      <div class="detail-field"><label>Created</label><p>${fmtTs(t.createdAt)}</p></div>
+      <div class="detail-field"><label>Last Updated</label><p>${fmtTs(t.updatedAt)}</p></div>
+    </div>
+
+    ${t.description?`<div class="section-label">Description</div><div class="detail-desc">${t.description}</div>`:''}
+    ${t.resolutionNotes?`<div class="section-label">Resolution Notes</div><div class="detail-desc" style="border-left:3px solid var(--green)">${t.resolutionNotes}</div>`:''}
+
+    ${canEdit?`
+    <div class="section-label">Update Ticket</div>
+    <div class="status-update-row">
+      <div class="fg">
+        <label>Change Status</label>
+        <select id="upd-status">
+          ${STATUSES.map(s=>`<option value="${s}" ${t.status===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fg">
+        <label>Assign To</label>
+        <input type="text" id="upd-assigned" value="${t.assignedTo||''}" placeholder="Name or team"/>
+      </div>
+    </div>
+    <div class="form-row" style="margin-top:10px">
+      <div class="fg">
+        <label>Update Note / Resolution</label>
+        <textarea id="upd-note" placeholder="What was done, next steps, or resolution details…"></textarea>
+      </div>
+    </div>`:``}
+
+    <div class="section-label">Activity History</div>
+    <div class="history-list">
+      ${(t.history||[]).slice().reverse().map(h=>`
+        <div class="history-item">
+          <div class="history-dot"></div>
+          <div class="history-txt">
+            <strong>${h.action}</strong>${h.note?' — '+h.note:''}
+            <br><span class="hdate">by ${h.by} · ${fmtTs(h.at)}</span>
+          </div>
+          <span class="badge sts-${(h.status||'').replace(/ /g,'-')}" style="font-size:0.68rem">${h.status||''}</span>
+        </div>`).join('')}
+    </div>
+  `;
+
+  document.getElementById('view-save-btn').style.display = canEdit ? 'inline-flex' : 'none';
+  document.getElementById('view-overlay').classList.add('open');
+}
+
+function closeViewModal(){
+  document.getElementById('view-overlay').classList.remove('open');
+  viewingTicketId=null;
+}
+
+async function saveTicketUpdate(){
+  if(!viewingTicketId) return;
+  const idx = ticketsCache.findIndex(x=>x.id===viewingTicketId);
+  if(idx<0) return;
+
+  const t = {...ticketsCache[idx]};
+  const newStatus   = document.getElementById('upd-status')?.value;
+  const newAssigned = document.getElementById('upd-assigned')?.value.trim();
+  const note        = document.getElementById('upd-note')?.value.trim();
+
+  if(!newStatus && !note){ toast('Nothing to update'); return; }
+
+  const prevStatus = t.status;
+  if(newStatus) t.status = newStatus;
+  if(newAssigned !== undefined) t.assignedTo = newAssigned;
+  if(note) t.resolutionNotes = note;
+  if((newStatus==='Resolved'||newStatus==='Closed') && !t.resolvedDate) t.resolvedDate = todayStr();
+  t.updatedAt = Date.now();
+  t.history = [...(t.history||[]), {
+    at:     Date.now(),
+    by:     currentRole.label,
+    action: newStatus&&newStatus!==prevStatus ? `Status changed: ${prevStatus} → ${newStatus}` : 'Ticket updated',
+    note:   note||'',
+    status: t.status,
+  }];
+
+  // Optimistic update
+  ticketsCache[idx] = t;
+  closeViewModal();
+  toast('⏳ Saving…');
+  renderMain();
+
+  const {error} = await db.from('tickets').update(ticketToDb(t)).eq('id',t.id);
+  if(error){ toast('⚠ Save failed: '+error.message); await fetchTickets(); return; }
+  toast('✔ Ticket updated');
+}
+
+// ─── CLOSE OVERLAY ON BACKGROUND CLICK ──────────────────────────
+document.getElementById('raise-overlay').addEventListener('click',e=>{if(e.target.id==='raise-overlay')closeRaiseModal();});
+document.getElementById('view-overlay').addEventListener('click', e=>{if(e.target.id==='view-overlay')closeViewModal();});
+
+// ─── SEED DEMO DATA ──────────────────────────────────────────────
+async function seedDemo(){
+  // Only seed if database is completely empty
+  const {count} = await db.from('tickets').select('*',{count:'exact',head:true});
+  if(count > 0) return;
+
+  const today = new Date();
+  const dayBack = n=>{ const d=new Date(today); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); };
+  const demo=[
+    {cat:'Transport',     pri:'High',   sts:'Escalated',   rby:'exec2', day:0, title:'Night shift cab not arrived for 3 employees'},
+    {cat:'Purchase',      pri:'Medium', sts:'In Progress',  rby:'exec1', day:1, title:'Pending vendor invoice — 15 days overdue'},
+    {cat:'General Admin', pri:'Low',    sts:'Resolved',     rby:'exec3', day:1, title:'Washroom maintenance request — Block B'},
+    {cat:'Transport',     pri:'Medium', sts:'Open',         rby:'exec2', day:2, title:'New cab registration required for Route 7'},
+    {cat:'Purchase',      pri:'High',   sts:'Open',         rby:'exec1', day:2, title:'Urgent pantry restock — supplies depleted'},
+    {cat:'General Admin', pri:'High',   sts:'In Progress',  rby:'exec3', day:3, title:'HVAC malfunction in server room'},
+    {cat:'Transport',     pri:'Low',    sts:'Closed',       rby:'exec2', day:4, title:'Driver background verification renewal'},
+    {cat:'Purchase',      pri:'Medium', sts:'Resolved',     rby:'exec1', day:5, title:'AMC contract renewal for UPS systems'},
+    {cat:'General Admin', pri:'Medium', sts:'Open',         rby:'exec3', day:5, title:'Visitor access card request — 5 contractors'},
+    {cat:'Transport',     pri:'High',   sts:'Open',         rby:'exec2', day:6, title:'OTA dropped below 85% — vendor SLA breach'},
+  ];
+  const rows = demo.map((d,i)=>{
+    const role = ROLES.find(r=>r.id===d.rby);
+    const ts   = new Date(dayBack(d.day)).getTime()+i*60000;
+    const t = {
+      id:               'TKT-'+dayBack(d.day).replace(/-/g,'')+'-'+String(i+1).padStart(3,'0'),
+      title:d.title,    description:'', category:d.cat, priority:d.pri, status:d.sts,
+      raisedBy:d.rby,   raisedByLabel:role.icon+' '+role.label,
+      assignedTo:'',    date:dayBack(d.day), dueDate:'', createdAt:ts, updatedAt:ts,
+      resolvedDate:     ['Resolved','Closed'].includes(d.sts)?dayBack(d.day):'',
+      resolutionNotes:'',history:[{at:ts,by:role.label,action:'Ticket raised',status:'Open'}],
+    };
+    return ticketToDb(t);
+  });
+  await db.from('tickets').insert(rows);
+}
+
+// ─── INIT ────────────────────────────────────────────────────────
+buildLoginChips();
+</script>
+</body>
+</html>

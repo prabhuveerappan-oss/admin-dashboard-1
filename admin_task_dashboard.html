@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin Task Management Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --blue:#1a237e;--blue2:#283593;--blue3:#3949ab;--blue-lt:#e8eaf6;
+  --green:#2e7d32;--green-lt:#e8f5e9;
+  --orange:#e65100;--orange-lt:#fff3e0;
+  --red:#b71c1c;--red-lt:#fce4ec;
+  --gray:#f4f6fb;--border:#e0e3ef;
+  --purchase:#6a1b9a;--purchase-lt:#f3e5f5;
+  --transport:#0277bd;--transport-lt:#e1f5fe;
+  --general:#2e7d32;--general-lt:#e8f5e9;
+  --teal:#00695c;--teal-lt:#e0f2f1;
+}
+body{font-family:'Segoe UI',sans-serif;background:var(--gray);color:#333;min-height:100vh;}
+
+/* ── LOGIN ─────────────────────────────────── */
+#login-screen{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:100vh;background:linear-gradient(135deg,#1a237e 0%,#4a148c 100%);
+}
+.login-box{background:white;border-radius:16px;padding:40px 44px;width:400px;box-shadow:0 8px 32px rgba(0,0,0,0.25);}
+.login-box h1{color:var(--blue);font-size:1.4rem;margin-bottom:6px;}
+.login-box p{color:#888;font-size:0.85rem;margin-bottom:24px;}
+.login-box label{display:block;font-size:0.82rem;color:#555;margin-bottom:6px;}
+.login-box select,.login-box input{
+  width:100%;padding:10px 14px;border:1.5px solid var(--border);
+  border-radius:8px;font-size:0.95rem;margin-bottom:16px;outline:none;transition:border 0.2s;
+}
+.login-box select:focus,.login-box input:focus{border-color:var(--blue3);}
+.btn-login{width:100%;background:var(--blue);color:white;border:none;padding:12px;border-radius:8px;font-size:1rem;cursor:pointer;transition:background 0.2s;}
+.btn-login:hover{background:var(--blue2);}
+.login-roles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;}
+.role-chip{padding:7px 16px;border-radius:20px;border:2px solid var(--border);cursor:pointer;font-size:0.82rem;font-weight:600;transition:all 0.2s;background:white;}
+.role-chip:hover{border-color:var(--blue3);color:var(--blue3);}
+.role-chip.selected{background:var(--blue);color:white;border-color:var(--blue);}
+.role-chip.lead{border-color:var(--blue);}
+.role-chip.exec{border-color:#7b1fa2;}
+
+/* ── SHELL ──────────────────────────────────── */
+#app{display:none;}
+header{
+  background:linear-gradient(135deg,var(--blue),#4a148c);
+  color:white;padding:14px 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  box-shadow:0 2px 8px rgba(0,0,0,0.2);position:sticky;top:0;z-index:50;
+}
+.hdr-left{display:flex;align-items:center;gap:12px;}
+.hdr-left h1{font-size:1.15rem;}
+.hdr-left .role-tag{background:rgba(255,255,255,0.18);border-radius:20px;padding:3px 12px;font-size:0.78rem;}
+.hdr-right{display:flex;align-items:center;gap:12px;}
+.hdr-date{font-size:0.8rem;opacity:0.8;}
+.btn-logout{background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:0.82rem;}
+.btn-logout:hover{background:rgba(255,255,255,0.25);}
+
+/* ── MAIN ───────────────────────────────────── */
+.main{padding:20px 24px 80px;}
+
+/* ── SUMMARY CARDS ─────────────────────────── */
+.cards{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.card{flex:1;min-width:140px;background:white;border-radius:10px;padding:16px 18px;box-shadow:0 1px 6px rgba(0,0,0,0.07);border-left:5px solid #ccc;}
+.card h4{font-size:0.72rem;text-transform:uppercase;color:#999;margin-bottom:6px;}
+.card .num{font-size:2rem;font-weight:700;}
+.card.c-total{border-color:var(--blue3);} .card.c-total .num{color:var(--blue3);}
+.card.c-done {border-color:var(--green);} .card.c-done  .num{color:var(--green);}
+.card.c-prog {border-color:#f57c00;}      .card.c-prog  .num{color:#f57c00;}
+.card.c-pend {border-color:#ccc;}         .card.c-pend  .num{color:#888;}
+.card.c-over {border-color:var(--red);}   .card.c-over  .num{color:var(--red);}
+
+/* ── TABS ───────────────────────────────────── */
+.tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:2px solid var(--border);}
+.tab{padding:9px 20px;cursor:pointer;font-size:0.88rem;font-weight:600;border-radius:6px 6px 0 0;color:#888;border:2px solid transparent;border-bottom:none;transition:all 0.15s;}
+.tab:hover{color:var(--blue3);}
+.tab.active{background:white;color:var(--blue);border-color:var(--border);border-bottom:2px solid white;margin-bottom:-2px;}
+
+/* ── TOOLBAR ────────────────────────────────── */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:white;padding:12px 16px;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,0.07);margin-bottom:16px;}
+.toolbar input,.toolbar select{padding:7px 12px;border:1.5px solid var(--border);border-radius:7px;font-size:0.85rem;outline:none;}
+.toolbar input:focus,.toolbar select:focus{border-color:var(--blue3);}
+.toolbar input{width:220px;}
+.btn{padding:8px 16px;border:none;border-radius:7px;cursor:pointer;font-size:0.85rem;font-weight:600;transition:all 0.2s;}
+.btn-primary{background:var(--blue3);color:white;}   .btn-primary:hover{background:var(--blue);}
+.btn-success{background:var(--green);color:white;}
+.btn-teal{background:var(--teal);color:white;}        .btn-teal:hover{background:#004d40;}
+.btn-danger{background:var(--red-lt);color:var(--red);border:1px solid #ef9a9a;}
+.btn-export{background:#f3e5f5;color:#6a1b9a;border:1px solid #ce93d8;}
+.btn-export:hover{background:#e1bee7;}
+
+/* ── TASK TABLE ─────────────────────────────── */
+.table-wrap{background:white;border-radius:10px;box-shadow:0 1px 6px rgba(0,0,0,0.07);overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:0.85rem;}
+thead th{background:var(--blue);color:white;padding:11px 13px;text-align:left;white-space:nowrap;cursor:pointer;user-select:none;}
+thead th:hover{background:var(--blue2);}
+tbody tr{border-bottom:1px solid #f0f0f0;transition:background 0.15s;}
+tbody tr:hover{background:#f7f8fc;}
+tbody tr.done-row{opacity:0.55;}
+tbody td{padding:10px 13px;vertical-align:middle;}
+.cat-badge{display:inline-block;padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;}
+.cat-Purchase {background:var(--purchase-lt);color:var(--purchase);}
+.cat-Transport{background:var(--transport-lt);color:var(--transport);}
+.cat-General  {background:var(--general-lt);color:var(--green);}
+.pri-badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:0.74rem;font-weight:600;}
+.pri-High  {background:#fce4ec;color:#c62828;}
+.pri-Medium{background:#fff3e0;color:#e65100;}
+.pri-Low   {background:#e8f5e9;color:#2e7d32;}
+.status-sel{padding:4px 8px;border-radius:6px;border:1.5px solid var(--border);font-size:0.8rem;cursor:pointer;outline:none;background:white;}
+.s-Pending    {border-color:#bbb;color:#888;}
+.s-In-Progress{border-color:#f57c00;color:#f57c00;}
+.s-Completed  {border-color:var(--green);color:var(--green);}
+.s-Blocked    {border-color:var(--red);color:var(--red);}
+.icon-btn{background:none;border:none;cursor:pointer;font-size:1rem;padding:4px 6px;border-radius:5px;transition:background 0.15s;}
+.icon-btn:hover{background:#eee;}
+.no-tasks{text-align:center;padding:32px;color:#bbb;font-size:0.95rem;}
+
+/* ── EXEC PROGRESS BARS (lead view) ─────────── */
+.exec-grid{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:20px;}
+.exec-card{flex:1;min-width:200px;background:white;border-radius:10px;padding:16px 18px;box-shadow:0 1px 6px rgba(0,0,0,0.07);}
+.exec-card h4{font-size:0.85rem;font-weight:700;margin-bottom:4px;color:var(--blue2);}
+.exec-card .sub{font-size:0.75rem;color:#999;margin-bottom:10px;}
+.prog-bar-bg{background:#e0e3ef;border-radius:6px;height:10px;overflow:hidden;margin-bottom:6px;}
+.prog-bar{height:10px;border-radius:6px;transition:width 0.4s;}
+.prog-label{font-size:0.75rem;color:#666;display:flex;justify-content:space-between;}
+
+/* ── TRANSPORT REPORT ───────────────────────── */
+.tr-report{
+  background:white;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,0.09);
+  margin-bottom:20px;overflow:hidden;
+  border-top:4px solid var(--transport);
+}
+.tr-report-hdr{
+  background:linear-gradient(90deg,#e1f5fe,#f8fbff);
+  padding:14px 20px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid #e0e3ef;
+}
+.tr-report-hdr h3{font-size:1rem;color:var(--transport);display:flex;align-items:center;gap:8px;}
+.tr-report-hdr .last-saved{font-size:0.75rem;color:#999;}
+.tr-report-body{padding:18px 20px;}
+.tr-section{margin-bottom:18px;}
+.tr-section-title{
+  font-size:0.72rem;font-weight:700;text-transform:uppercase;
+  color:var(--transport);letter-spacing:0.5px;
+  margin-bottom:10px;padding-bottom:4px;
+  border-bottom:1.5px solid #e1f5fe;
+}
+.tr-fields{display:flex;gap:12px;flex-wrap:wrap;}
+.tr-field{flex:1;min-width:130px;}
+.tr-field label{display:block;font-size:0.76rem;color:#666;margin-bottom:3px;}
+.tr-field input,.tr-field select{
+  width:100%;padding:7px 10px;border:1.5px solid var(--border);
+  border-radius:7px;font-size:0.88rem;outline:none;transition:border 0.2s;background:white;
+}
+.tr-field input:focus,.tr-field select:focus{border-color:var(--transport);}
+.tr-field input[type=number]{-moz-appearance:textfield;}
+.tr-field.pct input{background:#f8fbff;}
+.tr-actions{display:flex;gap:10px;align-items:center;margin-top:4px;}
+.tr-submitted-tag{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--green-lt);color:var(--green);
+  border-radius:20px;padding:4px 12px;font-size:0.8rem;font-weight:600;
+}
+
+/* ── TRANSPORT KPI CARDS (lead view) ───────── */
+.tr-kpi-grid{
+  display:grid;gap:10px;margin-bottom:18px;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+}
+.tr-kpi-card{
+  background:white;border-radius:10px;padding:12px 14px;
+  box-shadow:0 1px 5px rgba(0,0,0,0.07);border-left:4px solid var(--transport);
+  transition:transform 0.15s;
+}
+.tr-kpi-card:hover{transform:translateY(-2px);}
+.tr-kpi-card h5{font-size:0.68rem;text-transform:uppercase;color:#999;margin-bottom:5px;line-height:1.3;}
+.tr-kpi-card .kv{font-size:1.5rem;font-weight:700;color:var(--transport);}
+.tr-kpi-card .kv.pct-good{color:var(--green);}
+.tr-kpi-card .kv.pct-warn{color:#f57c00;}
+.tr-kpi-card .kv.pct-bad {color:var(--red);}
+.tr-kpi-card .kv.flag-red{color:var(--red);}
+.tr-kpi-card .kv.flag-ok {color:var(--green);}
+.tr-no-report{
+  background:#e1f5fe;border-radius:10px;padding:18px 20px;
+  color:var(--transport);font-size:0.88rem;text-align:center;margin-bottom:18px;
+}
+.billing-badge{
+  display:inline-block;padding:3px 10px;border-radius:12px;font-size:0.78rem;font-weight:700;
+}
+.billing-Pending  {background:#fff3e0;color:#e65100;}
+.billing-Submitted{background:#e3f2fd;color:#1565c0;}
+.billing-Approved {background:var(--green-lt);color:var(--green);}
+.billing-Rejected {background:var(--red-lt);color:var(--red);}
+
+/* ── FORM GROUP (modals) ────────────────────── */
+.form-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+.form-group{flex:1;min-width:160px;}
+.form-group label{display:block;font-size:0.78rem;color:#666;margin-bottom:4px;}
+.form-group input,.form-group select,.form-group textarea{
+  width:100%;padding:8px 11px;border:1.5px solid var(--border);
+  border-radius:7px;font-size:0.88rem;outline:none;transition:border 0.2s;
+}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--blue3);}
+.form-group textarea{resize:vertical;min-height:60px;}
+.form-actions{display:flex;gap:10px;margin-top:4px;}
+
+/* ── MODAL ──────────────────────────────────── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:200;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal{background:white;border-radius:12px;padding:28px 32px;width:500px;box-shadow:0 8px 32px rgba(0,0,0,0.2);max-height:90vh;overflow-y:auto;}
+.modal h2{color:var(--blue);font-size:1.05rem;margin-bottom:16px;}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;}
+
+/* ── PURCHASE REPORT ────────────────────────── */
+.pr-report{
+  background:white;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,0.09);
+  margin-bottom:20px;overflow:hidden;
+  border-top:4px solid var(--purchase);
+}
+.pr-report-hdr{
+  background:linear-gradient(90deg,#f3e5f5,#fdf8ff);
+  padding:14px 20px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid #e0e3ef;
+}
+.pr-report-hdr h3{font-size:1rem;color:var(--purchase);display:flex;align-items:center;gap:8px;}
+.pr-report-hdr .last-saved{font-size:0.75rem;color:#999;}
+.pr-report-body{padding:18px 20px;}
+.pr-section{margin-bottom:18px;}
+.pr-section-title{
+  font-size:0.72rem;font-weight:700;text-transform:uppercase;
+  color:var(--purchase);letter-spacing:0.5px;
+  margin-bottom:10px;padding-bottom:4px;
+  border-bottom:1.5px solid #f3e5f5;
+}
+.pr-fields{display:flex;gap:12px;flex-wrap:wrap;}
+.pr-field{flex:1;min-width:130px;}
+.pr-field label{display:block;font-size:0.76rem;color:#666;margin-bottom:3px;}
+.pr-field input,.pr-field select{
+  width:100%;padding:7px 10px;border:1.5px solid var(--border);
+  border-radius:7px;font-size:0.88rem;outline:none;transition:border 0.2s;background:white;
+}
+.pr-field input:focus,.pr-field select:focus{border-color:var(--purchase);}
+.pr-actions{display:flex;gap:10px;align-items:center;margin-top:4px;}
+.pr-submitted-tag{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--green-lt);color:var(--green);
+  border-radius:20px;padding:4px 12px;font-size:0.8rem;font-weight:600;
+}
+
+/* ── PURCHASE KPI CARDS (lead view) ─────────── */
+.pr-kpi-grid{
+  display:grid;gap:10px;margin-bottom:18px;
+  grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+}
+.pr-kpi-card{
+  background:white;border-radius:10px;padding:12px 14px;
+  box-shadow:0 1px 5px rgba(0,0,0,0.07);border-left:4px solid var(--purchase);
+  transition:transform 0.15px;
+}
+.pr-kpi-card:hover{transform:translateY(-2px);}
+.pr-kpi-card h5{font-size:0.68rem;text-transform:uppercase;color:#999;margin-bottom:5px;line-height:1.3;}
+.pr-kpi-card .kv{font-size:1.5rem;font-weight:700;color:var(--purchase);}
+.pr-no-report{
+  background:#f3e5f5;border-radius:10px;padding:18px 20px;
+  color:var(--purchase);font-size:0.88rem;text-align:center;margin-bottom:18px;
+}
+
+/* ── GENERAL ADMIN REPORT ───────────────────── */
+.ga-report{
+  background:white;border-radius:12px;box-shadow:0 1px 8px rgba(0,0,0,0.09);
+  margin-bottom:20px;overflow:hidden;border-top:4px solid var(--general);
+}
+.ga-report-hdr{
+  background:linear-gradient(90deg,#e8f5e9,#f5fbf5);
+  padding:14px 20px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid #e0e3ef;
+}
+.ga-report-hdr h3{font-size:1rem;color:var(--general);display:flex;align-items:center;gap:8px;}
+.ga-report-hdr .last-saved{font-size:0.75rem;color:#999;}
+.ga-report-body{padding:18px 20px;}
+.ga-section{margin-bottom:18px;}
+.ga-section-title{
+  font-size:0.72rem;font-weight:700;text-transform:uppercase;color:var(--general);
+  letter-spacing:0.5px;margin-bottom:10px;padding-bottom:4px;border-bottom:1.5px solid #e8f5e9;
+}
+.ga-fields{display:flex;gap:12px;flex-wrap:wrap;}
+.ga-field{flex:1;min-width:130px;}
+.ga-field label{display:block;font-size:0.76rem;color:#666;margin-bottom:3px;}
+.ga-field input,.ga-field select{
+  width:100%;padding:7px 10px;border:1.5px solid var(--border);
+  border-radius:7px;font-size:0.88rem;outline:none;transition:border 0.2s;background:white;
+}
+.ga-field input:focus,.ga-field select:focus{border-color:var(--general);}
+.ga-actions{display:flex;gap:10px;align-items:center;margin-top:4px;}
+.ga-submitted-tag{
+  display:inline-flex;align-items:center;gap:5px;background:var(--green-lt);
+  color:var(--green);border-radius:20px;padding:4px 12px;font-size:0.8rem;font-weight:600;
+}
+
+/* ── GENERAL ADMIN KPI CARDS (lead view) ─────── */
+.ga-kpi-grid{
+  display:grid;gap:10px;margin-bottom:18px;
+  grid-template-columns:repeat(auto-fill,minmax(145px,1fr));
+}
+.ga-kpi-card{
+  background:white;border-radius:10px;padding:12px 14px;
+  box-shadow:0 1px 5px rgba(0,0,0,0.07);border-left:4px solid var(--general);
+  transition:transform 0.15s;
+}
+.ga-kpi-card:hover{transform:translateY(-2px);}
+.ga-kpi-card h5{font-size:0.68rem;text-transform:uppercase;color:#999;margin-bottom:5px;line-height:1.3;}
+.ga-kpi-card .kv{font-size:1.4rem;font-weight:700;color:var(--general);}
+.status-badge{
+  display:inline-block;padding:3px 10px;border-radius:12px;font-size:0.8rem;font-weight:700;
+}
+.status-OK      {background:var(--green-lt);color:var(--green);}
+.status-Issues  {background:var(--red-lt);color:var(--red);}
+.status-Pending {background:var(--orange-lt);color:var(--orange);}
+.status-NA      {background:#f5f5f5;color:#999;}
+.ga-no-report{
+  background:#e8f5e9;border-radius:10px;padding:18px 20px;
+  color:var(--general);font-size:0.88rem;text-align:center;margin-bottom:18px;
+}
+
+
+/* ── TICKET & MAIL CHECKLIST ────────────────── */
+.tm-wrap{
+  border:1.5px solid #e0e3ef;border-radius:10px;
+  overflow:hidden;margin-bottom:18px;
+}
+.tm-wrap-title{
+  background:linear-gradient(90deg,#e8eaf6,#f5f6fb);
+  padding:10px 16px;font-size:0.8rem;font-weight:700;
+  color:var(--blue);display:flex;align-items:center;gap:6px;
+  border-bottom:1.5px solid #e0e3ef;
+}
+.tm-body{display:flex;gap:0;flex-wrap:wrap;}
+.tm-col{
+  flex:1;min-width:260px;padding:14px 16px;
+}
+.tm-col:first-child{border-right:1px solid #e0e3ef;}
+.tm-col-title{
+  font-size:0.72rem;font-weight:700;text-transform:uppercase;
+  color:#555;letter-spacing:0.4px;margin-bottom:10px;
+}
+.tm-fields{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.tm-field{flex:1;min-width:105px;}
+.tm-field label{display:block;font-size:0.74rem;color:#666;margin-bottom:3px;}
+.tm-field input{
+  width:100%;padding:6px 9px;border:1.5px solid var(--border);
+  border-radius:6px;font-size:0.85rem;outline:none;
+  transition:border 0.2s;background:white;
+}
+.tm-field input:focus{border-color:var(--blue3);}
+.tm-checks{display:flex;gap:10px;flex-wrap:wrap;}
+.tm-check-label{
+  display:flex;align-items:center;gap:7px;font-size:0.82rem;
+  color:#555;cursor:pointer;padding:5px 10px;border-radius:6px;
+  border:1.5px solid #e0e3ef;background:white;transition:all 0.15s;
+  user-select:none;
+}
+.tm-check-label:hover{border-color:var(--blue3);background:#f0f2ff;}
+.tm-check-label input[type=checkbox]{
+  width:15px;height:15px;cursor:pointer;accent-color:var(--blue3);
+}
+.tm-check-label input[type=checkbox]:checked + span{
+  color:var(--green);font-weight:600;
+}
+
+/* ── FAB ────────────────────────────────────── */
+#fab{
+  position:fixed;bottom:32px;right:32px;
+  background:var(--blue3);color:white;width:52px;height:52px;
+  border-radius:50%;border:none;font-size:1.6rem;cursor:pointer;
+  box-shadow:0 4px 16px rgba(57,73,171,0.45);z-index:100;
+  transition:background 0.2s,transform 0.15s;
+  display:flex;align-items:center;justify-content:center;
+}
+#fab:hover{background:var(--blue);transform:scale(1.08);}
+
+/* ── TOAST ──────────────────────────────────── */
+#toast{position:fixed;bottom:24px;right:24px;background:#333;color:white;padding:10px 20px;border-radius:8px;font-size:0.88rem;opacity:0;transition:opacity 0.3s;z-index:999;pointer-events:none;}
+#toast.show{opacity:1;}
+
+footer{text-align:center;padding:14px;font-size:0.75rem;color:#bbb;}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══ -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>&#128197; Admin Task Dashboard</h1>
+    <p>Purchase · Transport · General Administration</p>
+    <label>Select your role to continue</label>
+    <div class="login-roles" id="role-chips"></div>
+    <label>PIN (optional)</label>
+    <input type="password" id="pin-input" placeholder="Enter PIN if set" maxlength="6"/>
+    <button class="btn-login" onclick="doLogin()">Sign In &#8594;</button>
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+  <header>
+    <div class="hdr-left">
+      <span>&#128197;</span>
+      <h1>Admin Task Dashboard</h1>
+      <span class="role-tag" id="hdr-role"></span>
+    </div>
+    <div class="hdr-right">
+      <span class="hdr-date" id="hdr-date"></span>
+<button class="btn-logout" onclick="logout()">&#8592; Logout</button>
+    </div>
+  </header>
+  <div class="main" id="main-content"></div>
+</div>
+
+<!-- ══ FAB ══ -->
+<button id="fab" onclick="openAddModal()" title="Add Task">+</button>
+
+<!-- ══ ADD TASK MODAL ══ -->
+<div class="overlay" id="add-overlay">
+  <div class="modal">
+    <h2>&#43; Add New Task</h2>
+    <div class="form-row">
+      <div class="form-group" style="flex:2">
+        <label>Task Title *</label>
+        <input id="am-title" type="text" placeholder="Describe the task..."/>
+      </div>
+      <div class="form-group">
+        <label>Category *</label>
+        <select id="am-category">
+          <option>Purchase</option><option>Transport</option><option>General</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Assign To *</label>
+        <select id="am-assign-to">
+          <option value="exec1">🛒 Exec — Purchase</option>
+          <option value="exec2">🚛 Exec — Transport</option>
+          <option value="exec3">📋 Exec — General Adm</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="am-priority">
+          <option>High</option><option selected>Medium</option><option>Low</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Due Time</label>
+        <input id="am-due" type="time"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Due Date</label>
+        <input id="am-date" type="date"/>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="am-status">
+          <option>Pending</option><option>In Progress</option>
+          <option>Completed</option><option>Blocked</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Notes / Instructions</label>
+      <textarea id="am-notes" placeholder="Add details or instructions..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" onclick="closeAddModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAddTask()">&#10003; Add Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ EDIT MODAL ══ -->
+<div class="overlay" id="edit-overlay">
+  <div class="modal">
+    <h2>&#9998; Edit Task</h2>
+    <div class="form-row">
+      <div class="form-group" style="flex:2">
+        <label>Task Title *</label>
+        <input id="em-title" type="text" placeholder="Task description"/>
+      </div>
+      <div class="form-group">
+        <label>Category *</label>
+        <select id="em-category">
+          <option>Purchase</option><option>Transport</option><option>General</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="em-priority">
+          <option>High</option><option>Medium</option><option>Low</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Due Time</label>
+        <input id="em-due" type="time"/>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="em-status">
+          <option>Pending</option><option>In Progress</option>
+          <option>Completed</option><option>Blocked</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Notes</label>
+      <textarea id="em-notes" placeholder="Additional notes..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-danger" onclick="closeEditModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveEditModal()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ─── ROLES ────────────────────────────────────────────────
+const ROLES = [
+  { id:'lead',  label:'Admin Lead',         icon:'👔', tag:'Admin Lead'       },
+  { id:'exec1', label:'Exec — Purchase',    icon:'🛒', tag:'Purchase Exec'    },
+  { id:'exec2', label:'Exec — Transport',   icon:'🚛', tag:'Transport Exec'   },
+  { id:'exec3', label:'Exec — General Adm', icon:'📋', tag:'General Adm Exec' },
+];
+
+let currentUser = null;
+let editTaskId  = null;
+let sortKey     = 'dueDate';
+let sortAsc     = true;
+let activeTab   = 'all';
+
+// ─── SUPABASE INIT ────────────────────────────────────────
+const SUPABASE_URL = 'https://vhwtnucqtlyyfsqcimgx.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZod3RudWNxdGx5eWZzcWNpbWd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNTA4MzAsImV4cCI6MjA5NTYyNjgzMH0.aXGlKuT3kWPzctCAlOau3knnneaik3E2KnjoxNq8i-M';
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ─── IN-MEMORY CACHES ─────────────────────────────────────
+let tasksCache   = [];
+let reportsCache = { transport:{}, purchase:{}, general:{} };
+
+// Task DB mappers
+function taskToDb(t){
+  return {
+    id:               String(t.id),
+    title:            t.title,
+    category:         t.category,
+    priority:         t.priority,
+    status:           t.status,
+    assigned_to:      t.owner||'',
+    assigned_to_label:t.ownerLabel||'',
+    created_by:       t.assignedBy||'',
+    due_date:         t.dueDate||null,
+    notes:            t.notes||'',
+  };
+}
+function dbToTask(r){
+  return {
+    id:          Number(r.id)||r.id,
+    title:       r.title,
+    category:    r.category,
+    priority:    r.priority,
+    status:      r.status,
+    owner:       r.assigned_to,
+    ownerLabel:  r.assigned_to_label,
+    assignedBy:  r.created_by,
+    dueDate:     r.due_date||'',
+    due:         r.due||'',
+    date:        r.due_date||'',
+    notes:       r.notes||'',
+    created:     new Date(r.created_at).getTime(),
+  };
+}
+
+// ─── CACHE-BACKED STORAGE FUNCTIONS ───────────────────────
+const loadTasks = () => tasksCache;
+const nextId    = () => tasksCache.length ? Math.max(...tasksCache.map(x=>Number(x.id)||0))+1 : 1;
+
+async function fetchTasks(){
+  const {data,error} = await db.from('tasks').select('*').order('created_at',{ascending:false});
+  if(error){ toast('⚠ DB error: '+error.message); return; }
+  tasksCache = (data||[]).map(dbToTask);
+}
+async function fetchReports(){
+  const {data,error} = await db.from('daily_reports').select('*');
+  if(error){ console.warn('Reports fetch error:', error.message); return; }
+  reportsCache = { transport:{}, purchase:{}, general:{} };
+  (data||[]).forEach(r=>{
+    if(reportsCache[r.report_type]) reportsCache[r.report_type][r.date] = r.data;
+  });
+}
+
+// Report load/save — backed by cache + Supabase
+function loadTransportReport(date){ return reportsCache.transport[date]||null; }
+function loadPurchaseReport(date) { return reportsCache.purchase[date]||null; }
+function loadGeneralReport(date)  { return reportsCache.general[date]||null; }
+
+async function saveTransportReport(data){
+  reportsCache.transport[data.date] = data;
+  await db.from('daily_reports').upsert({report_type:'transport',reported_by:currentUser?.id||'',date:data.date,data},{onConflict:'report_type,date'});
+}
+async function savePurchaseReport(data){
+  reportsCache.purchase[data.date] = data;
+  await db.from('daily_reports').upsert({report_type:'purchase',reported_by:currentUser?.id||'',date:data.date,data},{onConflict:'report_type,date'});
+}
+async function saveGeneralReport(data){
+  reportsCache.general[data.date] = data;
+  await db.from('daily_reports').upsert({report_type:'general',reported_by:currentUser?.id||'',date:data.date,data},{onConflict:'report_type,date'});
+}
+
+// ─── LOGIN ─────────────────────────────────────────────────
+(function initLogin(){
+  const el = document.getElementById('role-chips');
+  ROLES.forEach(r=>{
+    const d = document.createElement('div');
+    d.className = 'role-chip '+(r.id==='lead'?'lead':'exec');
+    d.textContent = r.icon+' '+r.label;
+    d.dataset.id = r.id;
+    d.onclick = ()=>{
+      document.querySelectorAll('.role-chip').forEach(c=>c.classList.remove('selected'));
+      d.classList.add('selected');
+    };
+    el.appendChild(d);
+  });
+})();
+
+async function doLogin(){
+  const sel = document.querySelector('.role-chip.selected');
+  if(!sel){ toast('Please select a role.'); return; }
+  currentUser = ROLES.find(r=>r.id===sel.dataset.id);
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('hdr-role').textContent  = currentUser.icon+' '+currentUser.tag;
+  document.getElementById('hdr-date').textContent  = new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  // Loading placeholder
+  document.getElementById('main-content').innerHTML = `
+    <div style="text-align:center;padding:80px 20px;color:#999;">
+      <div style="font-size:2rem;margin-bottom:12px;">⏳</div>
+      <div>Loading data from database…</div>
+    </div>`;
+
+  // Load all data from Supabase
+  await Promise.all([fetchTasks(), fetchReports()]);
+  renderApp();
+
+  // Real-time: re-fetch when any team member changes data
+  db.channel('tasks-live')
+    .on('postgres_changes',{event:'*',schema:'public',table:'tasks'},       ()=>{ fetchTasks().then(renderApp); })
+    .on('postgres_changes',{event:'*',schema:'public',table:'daily_reports'},()=>{ fetchReports().then(renderApp); })
+    .subscribe();
+}
+
+function logout(){
+  currentUser=null; activeTab='all';
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.querySelectorAll('.role-chip').forEach(c=>c.classList.remove('selected'));
+}
+
+// ─── RENDER ───────────────────────────────────────────────
+function renderApp(){
+  if(currentUser.id==='lead') renderLead();
+  else renderExec();
+}
+
+// ══════════════ LEAD VIEW ══════════════════════════════════
+function renderLead(){
+  const tasks = tasksCache;
+  const mc    = document.getElementById('main-content');
+  const execs = ROLES.filter(r=>r.id!=='lead');
+
+  const total = tasks.length, done=tasks.filter(t=>t.status==='Completed').length,
+        prog  = tasks.filter(t=>t.status==='In Progress').length,
+        pend  = tasks.filter(t=>t.status==='Pending').length,
+        block = tasks.filter(t=>t.status==='Blocked').length;
+
+  mc.innerHTML = `
+    <div class="cards">
+      <div class="card c-total"><h4>Total Tasks</h4><div class="num">${total}</div></div>
+      <div class="card c-done"><h4>Completed</h4><div class="num">${done}</div></div>
+      <div class="card c-prog"><h4>In Progress</h4><div class="num">${prog}</div></div>
+      <div class="card c-pend"><h4>Pending</h4><div class="num">${pend}</div></div>
+      <div class="card c-over"><h4>Blocked</h4><div class="num">${block}</div></div>
+    </div>
+
+    <div class="exec-grid">
+      ${execs.map(e=>{
+        const et=tasks.filter(t=>t.owner===e.id), ec=et.filter(t=>t.status==='Completed').length;
+        const pct=et.length?Math.round((ec/et.length)*100):0;
+        const col=pct>=80?'#43a047':pct>=50?'#fb8c00':'#e53935';
+        return `<div class="exec-card">
+          <h4>${e.icon} ${e.label}</h4>
+          <div class="sub">${ec} / ${et.length} tasks completed</div>
+          <div class="prog-bar-bg"><div class="prog-bar" style="width:${pct}%;background:${col}"></div></div>
+          <div class="prog-label"><span>${pct}% done</span><span>${et.filter(t=>t.status==='Blocked').length} blocked</span></div>
+        </div>`;
+      }).join('')}
+    </div>
+
+    <div class="tabs">
+      <div class="tab ${activeTab==='all'?'active':''}" onclick="setTab('all')">All Tasks</div>
+      ${execs.map(e=>`<div class="tab ${activeTab===e.id?'active':''}" onclick="setTab('${e.id}')">${e.icon} ${e.label.replace('Exec — ','')}</div>`).join('')}
+    </div>
+
+    ${activeTab==='exec1' ? buildPurchaseKpiView()  : ''}
+    ${activeTab==='exec2' ? buildTransportKpiView() : ''}
+    ${activeTab==='exec3' ? buildGeneralKpiView()   : ''}
+
+    <div class="toolbar">
+      <button class="btn btn-primary" style="padding:8px 22px;" onclick="openAddModal()">&#43; Assign Task</button>
+      <input type="text" id="lead-search" placeholder="🔍 Search tasks..." oninput="renderApp()"/>
+      <select id="lead-cat" onchange="renderApp()">
+        <option value="">All Categories</option>
+        <option>Purchase</option><option>Transport</option><option>General</option>
+      </select>
+      <select id="lead-status" onchange="renderApp()">
+        <option value="">All Statuses</option>
+        <option>Pending</option><option>In Progress</option><option>Completed</option><option>Blocked</option>
+      </select>
+      <select id="lead-pri" onchange="renderApp()">
+        <option value="">All Priorities</option>
+        <option>High</option><option>Medium</option><option>Low</option>
+      </select>
+      <button class="btn btn-export" onclick="exportCSV()">&#8595; Export CSV</button>
+    </div>
+    ${buildTable(getFilteredTasks(), true)}
+  `;
+}
+
+function setTab(id){ activeTab=id; renderApp(); }
+
+function getFilteredTasks(){
+  let tasks = tasksCache;
+  if(activeTab!=='all') tasks = tasks.filter(t=>t.owner===activeTab);
+  const s  =(document.getElementById('lead-search')||{value:''}).value.toLowerCase();
+  const cat=(document.getElementById('lead-cat')||{value:''}).value;
+  const st =(document.getElementById('lead-status')||{value:''}).value;
+  const pri=(document.getElementById('lead-pri')||{value:''}).value;
+  if(s)   tasks=tasks.filter(t=>t.title.toLowerCase().includes(s)||t.notes.toLowerCase().includes(s));
+  if(cat) tasks=tasks.filter(t=>t.category===cat);
+  if(st)  tasks=tasks.filter(t=>t.status===st);
+  if(pri) tasks=tasks.filter(t=>t.priority===pri);
+  return tasks;
+}
+
+// ─── PURCHASE KPI VIEW (lead) ─────────────────────────────
+function buildPurchaseKpiView(){
+  const today = new Date().toISOString().slice(0,10);
+  const r = loadPurchaseReport(today);
+  if(!r) return `<div class="pr-no-report">🛒 No purchase daily report submitted yet for today. The Purchase Executive needs to submit their daily report.</div>`;
+
+  const kpis = [
+    { label:'Total PRs',           val: r.totalPRs,          cls: '' },
+    { label:'Pending PRs',         val: r.pendingPRs,        cls: r.pendingPRs>0 ? 'flag-red':'flag-ok' },
+    { label:'PO Issued',           val: r.poIssued,          cls: '' },
+    { label:'Vendor Follow-up',    val: r.vendorFollowup,    cls: r.vendorFollowup>0 ? 'flag-red':'flag-ok' },
+    { label:'Delivery Delays',     val: r.deliveryDelays,    cls: r.deliveryDelays>0 ? 'flag-red':'flag-ok' },
+    { label:'Invoice Pending',     val: r.invoicePending,    cls: r.invoicePending>0 ? 'flag-red':'flag-ok' },
+    { label:'Vendor Response Time',val: r.vendorResponseTime + ' hrs', cls: r.vendorResponseTime<=4?'flag-ok':r.vendorResponseTime<=12?'pct-warn':'flag-red' },
+    { label:'Adhoc Purchase',      val: r.adhocPurchase,     cls: r.adhocPurchase>0 ? 'pct-warn':'' },
+  ];
+
+  return `
+    <div style="margin-bottom:18px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:0.9rem;font-weight:700;color:var(--purchase);">🛒 Purchase Daily Report — ${r.date}</div>
+        <span style="font-size:0.75rem;color:#999;">Submitted ${new Date(r.submittedAt).toLocaleTimeString()}</span>
+      </div>
+      <div class="pr-kpi-grid">
+        ${kpis.map(k=>`
+          <div class="pr-kpi-card">
+            <h5>${k.label}</h5>
+            <div class="kv ${k.cls}">${k.val}</div>
+          </div>
+        `).join('')}
+      </div>
+      ${r.notes ? `<div style="background:#fdf8ff;border-radius:8px;padding:10px 14px;font-size:0.82rem;color:#555;margin-top:4px;"><strong>Notes:</strong> ${r.notes}</div>` : ''}
+    </div>`;
+}
+
+// ─── GENERAL ADMIN KPI VIEW (lead) ────────────────────────
+function buildGeneralKpiView(){
+  const today = new Date().toISOString().slice(0,10);
+  const r = loadGeneralReport(today);
+  if(!r) return `<div class="ga-no-report">📋 No general admin report submitted yet for today. The General Admin Executive needs to submit their daily report.</div>`;
+
+  const statusBadge = v => `<span class="status-badge status-${v}">${v}</span>`;
+  const flagNum     = (v, bad=0) => `<span class="kv ${v>bad?'flag-red':'flag-ok'}">${v}</span>`;
+
+  const facilityFields = [
+    {label:'Workspace',      val:r.workspace},
+    {label:'Pantry',         val:r.pantry},
+    {label:'Washrooms',      val:r.washrooms},
+    {label:'Safety',         val:r.safety},
+    {label:'Electrical',     val:r.electrical},
+    {label:'HVAC / AC',      val:r.hvac},
+    {label:'Plumbing',       val:r.plumbing},
+  ];
+  const opsFields = [
+    {label:'General Repairs',   val:r.generalRepairs,       num:true, bad:0},
+    {label:'AMC Follow-Up',     val:r.amcFollowUp,          num:true, bad:0},
+    {label:'HK Staff Present',  val:r.hkStaffMonitoring,    num:true, bad:-1},
+    {label:'Asset Checks',      val:r.assetChecks,          num:true, bad:-1},
+    {label:'Tickets / Booking', val:r.tickets,              num:true, bad:-1},
+  ];
+  const secFields = [
+    {label:'Security Check',       val:r.securityCheck},
+    {label:'Access Control',       val:r.accessControl},
+    {label:'Emergency Prep',       val:r.emergencyPrep},
+  ];
+  const countFields = [
+    {label:'Access Card Issues',val:r.accessCardIssues, bad:0},
+    {label:'Visitors Count',    val:r.visitorsCount,    bad:-1},
+    {label:'Incident Count',    val:r.incidentCount,    bad:0},
+    {label:'Parking',           val:r.parking,          bad:-1},
+  ];
+
+  return `
+  <div style="margin-bottom:18px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div style="font-size:0.9rem;font-weight:700;color:var(--general);">📋 General Admin Daily Report — ${r.date}</div>
+      <span style="font-size:0.75rem;color:#999;">Submitted ${new Date(r.submittedAt).toLocaleTimeString()}</span>
+    </div>
+
+    <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:var(--general);margin-bottom:8px;letter-spacing:0.5px;">🏢 Facility Status</div>
+    <div class="ga-kpi-grid" style="margin-bottom:14px;">
+      ${facilityFields.map(f=>`<div class="ga-kpi-card"><h5>${f.label}</h5>${statusBadge(f.val)}</div>`).join('')}
+    </div>
+
+    <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:var(--general);margin-bottom:8px;letter-spacing:0.5px;">🔒 Security & Access</div>
+    <div class="ga-kpi-grid" style="margin-bottom:14px;">
+      ${secFields.map(f=>`<div class="ga-kpi-card"><h5>${f.label}</h5>${statusBadge(f.val)}</div>`).join('')}
+    </div>
+
+    <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;color:var(--general);margin-bottom:8px;letter-spacing:0.5px;">📊 Operations & Counts</div>
+    <div class="ga-kpi-grid" style="margin-bottom:14px;">
+      ${opsFields.map(f=>`<div class="ga-kpi-card"><h5>${f.label}</h5><div class="${f.val>f.bad?'kv flag-ok':'kv'}" style="color:var(--general)">${f.val}</div></div>`).join('')}
+      ${countFields.map(f=>`<div class="ga-kpi-card"><h5>${f.label}</h5>${flagNum(f.val, f.bad)}</div>`).join('')}
+    </div>
+
+    ${r.notes ? `<div style="background:#f5fbf5;border-radius:8px;padding:10px 14px;font-size:0.82rem;color:#555;"><strong>Notes:</strong> ${r.notes}</div>` : ''}
+  </div>`;
+}
+
+// ─── TRANSPORT KPI VIEW (lead) ────────────────────────────
+function buildTransportKpiView(){
+  const today = new Date().toISOString().slice(0,10);
+  const r = loadTransportReport(today);
+  if(!r) return `<div class="tr-no-report">🚛 No transport daily report submitted yet for today. The Transport Executive needs to submit their daily report.</div>`;
+
+  function pctClass(v){ return v>=90?'pct-good':v>=70?'pct-warn':'pct-bad'; }
+
+  const kpis = [
+    {label:'Total Cab Users',         val: r.cabUsers,             unit:''},
+    {label:'Total Routes',            val: r.routes,               unit:''},
+    {label:'Sedan',                   val: r.sedan,                unit:''},
+    {label:'SUV',                     val: r.suv,                  unit:''},
+    {label:'Unique Cabs',             val: r.uniqueCabs,           unit:''},
+    {label:'New Cab Users',           val: r.newCabUsers,          unit:''},
+    {label:'Women Traveling Alone',   val: r.womenAlone,           unit:'', cls: r.womenAlone>0?'flag-red':'flag-ok'},
+    {label:'Escort Routes',           val: r.escortRoutes,         unit:''},
+    {label:'OTA %',                   val: r.ota+'%',              unit:'', cls: pctClass(r.ota)},
+    {label:'OTD %',                   val: r.otd+'%',              unit:'', cls: pctClass(r.otd)},
+    {label:'On-time Pickup %',        val: r.ontimePickup+'%',     unit:'', cls: pctClass(r.ontimePickup)},
+    {label:'No-show %',               val: r.noShow+'%',           unit:'', cls: r.noShow<=5?'pct-good':r.noShow<=15?'pct-warn':'pct-bad'},
+    {label:'Vehicle Utilization %',   val: r.vehicleUtil+'%',      unit:'', cls: pctClass(r.vehicleUtil)},
+    {label:'Cab Occupancy %',         val: r.cabOccupancy+'%',     unit:'', cls: pctClass(r.cabOccupancy)},
+    {label:'Night Shift Issues',      val: r.nightShiftIssues,     unit:'', cls: r.nightShiftIssues===0?'flag-ok':'flag-red'},
+    {label:'Emergency Escalations',   val: r.emergencyEscalations, unit:'', cls: r.emergencyEscalations===0?'flag-ok':'flag-red'},
+    {label:'Supervisor Present',      val: r.supervisorPresent,    unit:'', cls: r.supervisorPresent==='Yes'?'flag-ok':'flag-red'},
+    {label:'Billing Status',          val: `<span class="billing-badge billing-${r.billingStatus}">${r.billingStatus}</span>`, unit:'', raw:true},
+  ];
+
+  return `
+    <div style="margin-bottom:18px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="font-size:0.9rem;font-weight:700;color:var(--transport);">&#128652; Transport Daily Report — ${r.date}</div>
+        <span style="font-size:0.75rem;color:#999;">Submitted ${new Date(r.submittedAt).toLocaleTimeString()}</span>
+      </div>
+      <div class="tr-kpi-grid">
+        ${kpis.map(k=>`
+          <div class="tr-kpi-card">
+            <h5>${k.label}</h5>
+            <div class="kv ${k.cls||''}">${k.raw?k.val:k.val}</div>
+          </div>
+        `).join('')}
+      </div>
+      ${r.notes?`<div style="background:#f8fbff;border-radius:8px;padding:10px 14px;font-size:0.82rem;color:#555;margin-top:4px;"><strong>Notes:</strong> ${r.notes}</div>`:''}
+    </div>
+  `;
+}
+
+// ══════════════ EXEC VIEW ══════════════════════════════════
+function renderExec(){
+  const tasks = tasksCache.filter(t=>t.owner===currentUser.id);
+  const mc    = document.getElementById('main-content');
+
+  const total=tasks.length, done=tasks.filter(t=>t.status==='Completed').length,
+        prog=tasks.filter(t=>t.status==='In Progress').length,
+        pend=tasks.filter(t=>t.status==='Pending').length,
+        block=tasks.filter(t=>t.status==='Blocked').length;
+
+  mc.innerHTML = `
+    <div class="cards">
+      <div class="card c-total"><h4>My Tasks Today</h4><div class="num">${total}</div></div>
+      <div class="card c-done"><h4>Completed</h4><div class="num">${done}</div></div>
+      <div class="card c-prog"><h4>In Progress</h4><div class="num">${prog}</div></div>
+      <div class="card c-pend"><h4>Pending</h4><div class="num">${pend}</div></div>
+      <div class="card c-over"><h4>Blocked</h4><div class="num">${block}</div></div>
+    </div>
+
+    ${currentUser.id === 'exec1' ? buildPurchaseReportPanel()  : ''}
+    ${currentUser.id === 'exec2' ? buildTransportReportPanel() : ''}
+    ${currentUser.id === 'exec3' ? buildGeneralReportPanel()   : ''}
+
+    <div class="toolbar">
+      <button class="btn btn-primary" style="padding:8px 22px;" onclick="openAddModal()">&#43; Add Task</button>
+      <input type="text" id="exec-search" placeholder="🔍 Search my tasks..." oninput="renderExec()"/>
+      <select id="exec-status" onchange="renderExec()">
+        <option value="">All Statuses</option>
+        <option>Pending</option><option>In Progress</option>
+        <option>Completed</option><option>Blocked</option>
+      </select>
+      <select id="exec-pri" onchange="renderExec()">
+        <option value="">All Priorities</option>
+        <option>High</option><option>Medium</option><option>Low</option>
+      </select>
+      <button class="btn btn-export" onclick="exportCSV()">&#8595; Export</button>
+    </div>
+    ${buildTable(getExecFiltered(), false)}
+  `;
+}
+
+function getExecFiltered(){
+  let tasks = tasksCache.filter(t=>t.owner===currentUser.id);
+  const s =(document.getElementById('exec-search')||{value:''}).value.toLowerCase();
+  const st=(document.getElementById('exec-status')||{value:''}).value;
+  const pr=(document.getElementById('exec-pri')||{value:''}).value;
+  if(s)  tasks=tasks.filter(t=>t.title.toLowerCase().includes(s)||t.notes.toLowerCase().includes(s));
+  if(st) tasks=tasks.filter(t=>t.status===st);
+  if(pr) tasks=tasks.filter(t=>t.priority===pr);
+  return tasks;
+}
+
+// ─── GENERAL ADMIN DAILY REPORT PANEL (exec3) ─────────────
+function buildGeneralReportPanel(){
+  const today = new Date().toISOString().slice(0,10);
+  const r     = loadGeneralReport(today) || {};
+  const saved = !!r.submittedAt;
+  const v     = (k, def='OK') => r[k] !== undefined ? r[k] : def;
+  const vn    = (k, def=0)    => r[k] !== undefined ? r[k] : def;
+
+  const statusOpts = (id, val) => `
+    <select id="${id}">
+      <option ${val==='OK'     ?'selected':''}>OK</option>
+      <option ${val==='Issues' ?'selected':''}>Issues</option>
+      <option ${val==='Pending'?'selected':''}>Pending</option>
+      <option ${val==='NA'     ?'selected':''}>NA</option>
+    </select>`;
+
+  return `
+  <div class="ga-report">
+    <div class="ga-report-hdr">
+      <h3>📋 Daily General Admin Report</h3>
+      <span class="last-saved">${saved ? '✅ Last saved: '+new Date(r.submittedAt).toLocaleTimeString() : 'Not submitted today'}</span>
+    </div>
+    <div class="ga-report-body">
+
+      <div class="ga-section">
+        <div class="ga-section-title">🏢 Facility Status</div>
+        <div class="ga-fields">
+          <div class="ga-field"><label>Workspace</label>${statusOpts('ga-workspace',v('workspace'))}</div>
+          <div class="ga-field"><label>Pantry</label>${statusOpts('ga-pantry',v('pantry'))}</div>
+          <div class="ga-field"><label>Washrooms</label>${statusOpts('ga-washrooms',v('washrooms'))}</div>
+          <div class="ga-field"><label>Safety</label>${statusOpts('ga-safety',v('safety'))}</div>
+          <div class="ga-field"><label>Electrical</label>${statusOpts('ga-electrical',v('electrical'))}</div>
+          <div class="ga-field"><label>HVAC / AC</label>${statusOpts('ga-hvac',v('hvac'))}</div>
+          <div class="ga-field"><label>Plumbing</label>${statusOpts('ga-plumbing',v('plumbing'))}</div>
+        </div>
+      </div>
+
+      <div class="ga-section">
+        <div class="ga-section-title">🔧 Maintenance & Operations</div>
+        <div class="ga-fields">
+          <div class="ga-field"><label>General Repairs</label><input type="number" id="ga-generalRepairs" min="0" value="${vn('generalRepairs')}" placeholder="0"/></div>
+          <div class="ga-field"><label>AMC Follow-Up</label><input type="number" id="ga-amcFollowUp" min="0" value="${vn('amcFollowUp')}" placeholder="0"/></div>
+          <div class="ga-field"><label>HK Staff Monitoring</label><input type="number" id="ga-hkStaffMonitoring" min="0" value="${vn('hkStaffMonitoring')}" placeholder="0"/></div>
+          <div class="ga-field"><label>Asset Checks</label><input type="number" id="ga-assetChecks" min="0" value="${vn('assetChecks')}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="ga-section">
+        <div class="ga-section-title">🔒 Security & Access</div>
+        <div class="ga-fields">
+          <div class="ga-field"><label>Security Check</label>${statusOpts('ga-securityCheck',v('securityCheck'))}</div>
+          <div class="ga-field"><label>Access Control</label>${statusOpts('ga-accessControl',v('accessControl'))}</div>
+          <div class="ga-field"><label>Emergency Preparedness</label>${statusOpts('ga-emergencyPrep',v('emergencyPrep'))}</div>
+          <div class="ga-field"><label>Access Card Issues</label><input type="number" id="ga-accessCardIssues" min="0" value="${vn('accessCardIssues')}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="ga-section">
+        <div class="ga-section-title">📊 Visitors, Incidents & Admin</div>
+        <div class="ga-fields">
+          <div class="ga-field"><label>Visitors Count</label><input type="number" id="ga-visitorsCount" min="0" value="${vn('visitorsCount')}" placeholder="0"/></div>
+          <div class="ga-field"><label>Incident Count</label><input type="number" id="ga-incidentCount" min="0" value="${vn('incidentCount')}" placeholder="0"/></div>
+          <div class="ga-field"><label>Tickets / Booking Requests</label><input type="number" id="ga-tickets" min="0" value="${vn('tickets')}" placeholder="0"/></div>
+          <div class="ga-field"><label>Parking</label><input type="number" id="ga-parking" min="0" value="${vn('parking')}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="ga-section">
+        <div class="ga-section-title">📝 Remarks</div>
+        <div class="ga-fields">
+          <div class="ga-field" style="flex:4">
+            <label>Notes / Remarks</label>
+            <input type="text" id="ga-notes" value="${r.notes||''}" placeholder="Any remarks or issues for today..."/>
+          </div>
+        </div>
+      </div>
+
+      ${buildTicketMailSection('ga', r)}
+
+      <div class="ga-actions">
+        <button class="btn btn-success" onclick="submitGeneralReport()">✔ Submit Daily Report</button>
+        <button class="btn btn-export" onclick="exportGeneralReport()">⬇ Export Report</button>
+        ${saved ? `<span class="ga-submitted-tag">✅ Submitted today</span>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+async function submitGeneralReport(){
+  const today = new Date().toISOString().slice(0,10);
+  const data = {
+    date:               today,
+    submittedAt:        Date.now(),
+    workspace:          gvs('ga-workspace','OK'),
+    pantry:             gvs('ga-pantry','OK'),
+    washrooms:          gvs('ga-washrooms','OK'),
+    safety:             gvs('ga-safety','OK'),
+    electrical:         gvs('ga-electrical','OK'),
+    hvac:               gvs('ga-hvac','OK'),
+    plumbing:           gvs('ga-plumbing','OK'),
+    generalRepairs:     gv('ga-generalRepairs'),
+    amcFollowUp:        gv('ga-amcFollowUp'),
+    hkStaffMonitoring:  gv('ga-hkStaffMonitoring'),
+    assetChecks:        gv('ga-assetChecks'),
+    securityCheck:      gvs('ga-securityCheck','OK'),
+    accessControl:      gvs('ga-accessControl','OK'),
+    emergencyPrep:      gvs('ga-emergencyPrep','OK'),
+    accessCardIssues:   gv('ga-accessCardIssues'),
+    visitorsCount:      gv('ga-visitorsCount'),
+    incidentCount:      gv('ga-incidentCount'),
+    tickets:            gv('ga-tickets'),
+    parking:            gv('ga-parking'),
+    notes:              gvs('ga-notes',''),
+    ...readTicketMail('ga'),
+  };
+  await saveGeneralReport(data);
+  toast('✔ Daily general admin report submitted!');
+  renderExec();
+}
+
+function exportGeneralReport(){
+  const today = new Date().toISOString().slice(0,10);
+  const r = loadGeneralReport(today);
+  if(!r){ toast('No report for today yet. Submit first.'); return; }
+  const rows = [
+    ['Field','Value'],
+    ['Date',r.date],
+    ['Workspace',r.workspace],['Pantry',r.pantry],['Washrooms',r.washrooms],
+    ['Safety',r.safety],['Electrical',r.electrical],['HVAC / AC',r.hvac],['Plumbing',r.plumbing],
+    ['General Repairs',r.generalRepairs],['AMC Follow-Up',r.amcFollowUp],
+    ['HK Staff Monitoring',r.hkStaffMonitoring],['Asset Checks',r.assetChecks],
+    ['Security Check',r.securityCheck],['Access Control',r.accessControl],
+    ['Emergency Preparedness',r.emergencyPrep],['Access Card Issues',r.accessCardIssues],
+    ['Visitors Count',r.visitorsCount],['Incident Count',r.incidentCount],
+    ['Tickets / Booking Requests',r.tickets],['Parking',r.parking],
+    ['Notes','"'+(r.notes||'')+'"'],
+  ];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a   = document.createElement('a');
+  a.href    = 'data:text/csv,'+encodeURIComponent(csv);
+  a.download= 'general_admin_report_'+today+'.csv';
+  a.click();
+}
+
+// ─── PURCHASE DAILY REPORT PANEL (exec1) ──────────────────
+function buildPurchaseReportPanel(){
+  const today = new Date().toISOString().slice(0,10);
+  const r     = loadPurchaseReport(today) || {};
+  const saved = !!r.submittedAt;
+  const v     = (k, def='') => r[k] !== undefined ? r[k] : def;
+
+  return `
+  <div class="pr-report">
+    <div class="pr-report-hdr">
+      <h3>🛒 Daily Purchase Report</h3>
+      <span class="last-saved" id="pr-last-saved">
+        ${saved ? '✅ Last saved: '+new Date(r.submittedAt).toLocaleTimeString() : 'Not submitted today'}
+      </span>
+    </div>
+    <div class="pr-report-body">
+
+      <div class="pr-section">
+        <div class="pr-section-title">📋 Purchase Requests</div>
+        <div class="pr-fields">
+          <div class="pr-field"><label>Total PRs</label><input type="number" id="pr-totalPRs" min="0" value="${v('totalPRs',0)}" placeholder="0"/></div>
+          <div class="pr-field"><label>Pending PRs</label><input type="number" id="pr-pendingPRs" min="0" value="${v('pendingPRs',0)}" placeholder="0"/></div>
+          <div class="pr-field"><label>PO Issued</label><input type="number" id="pr-poIssued" min="0" value="${v('poIssued',0)}" placeholder="0"/></div>
+          <div class="pr-field"><label>Adhoc Purchase</label><input type="number" id="pr-adhocPurchase" min="0" value="${v('adhocPurchase',0)}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="pr-section">
+        <div class="pr-section-title">🏭 Vendor & Delivery</div>
+        <div class="pr-fields">
+          <div class="pr-field"><label>Vendor Follow-up</label><input type="number" id="pr-vendorFollowup" min="0" value="${v('vendorFollowup',0)}" placeholder="0"/></div>
+          <div class="pr-field"><label>Delivery Delays</label><input type="number" id="pr-deliveryDelays" min="0" value="${v('deliveryDelays',0)}" placeholder="0"/></div>
+          <div class="pr-field"><label>Invoice Pending</label><input type="number" id="pr-invoicePending" min="0" value="${v('invoicePending',0)}" placeholder="0"/></div>
+          <div class="pr-field"><label>Vendor Response Time (hrs)</label><input type="number" id="pr-vendorResponseTime" min="0" value="${v('vendorResponseTime',0)}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="pr-section">
+        <div class="pr-section-title">📝 Remarks</div>
+        <div class="pr-fields">
+          <div class="pr-field" style="flex:4">
+            <label>Notes / Remarks</label>
+            <input type="text" id="pr-notes" value="${v('notes','')}" placeholder="Any remarks or issues for today..."/>
+          </div>
+        </div>
+      </div>
+
+      ${buildTicketMailSection('pr', r)}
+
+      <div class="pr-actions">
+        <button class="btn btn-primary" style="background:var(--purchase);" onclick="submitPurchaseReport()">✔ Submit Daily Report</button>
+        <button class="btn btn-export" onclick="exportPurchaseReport()">⬇ Export Report</button>
+        ${saved ? `<span class="pr-submitted-tag">✅ Submitted today</span>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+async function submitPurchaseReport(){
+  const today = new Date().toISOString().slice(0,10);
+  const data = {
+    date:               today,
+    submittedAt:        Date.now(),
+    totalPRs:           gv('pr-totalPRs'),
+    pendingPRs:         gv('pr-pendingPRs'),
+    poIssued:           gv('pr-poIssued'),
+    adhocPurchase:      gv('pr-adhocPurchase'),
+    vendorFollowup:     gv('pr-vendorFollowup'),
+    deliveryDelays:     gv('pr-deliveryDelays'),
+    invoicePending:     gv('pr-invoicePending'),
+    vendorResponseTime: gv('pr-vendorResponseTime'),
+    notes:              gvs('pr-notes',''),
+    ...readTicketMail('pr'),
+  };
+  await savePurchaseReport(data);
+  toast('✔ Daily purchase report submitted!');
+  renderExec();
+}
+
+function exportPurchaseReport(){
+  const today = new Date().toISOString().slice(0,10);
+  const r = loadPurchaseReport(today);
+  if(!r){ toast('No report for today yet. Submit first.'); return; }
+  const rows = [
+    ['Field','Value'],
+    ['Date', r.date],
+    ['Total PRs', r.totalPRs],
+    ['Pending PRs', r.pendingPRs],
+    ['PO Issued', r.poIssued],
+    ['Adhoc Purchase', r.adhocPurchase],
+    ['Vendor Follow-up', r.vendorFollowup],
+    ['Delivery Delays', r.deliveryDelays],
+    ['Invoice Pending', r.invoicePending],
+    ['Vendor Response Time (hrs)', r.vendorResponseTime],
+    ['Notes', '"'+(r.notes||'')+'"'],
+  ];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,'+encodeURIComponent(csv);
+  a.download = 'purchase_report_'+today+'.csv';
+  a.click();
+}
+
+// ─── TRANSPORT DAILY REPORT PANEL (exec2) ─────────────────
+function buildTransportReportPanel(){
+  const today = new Date().toISOString().slice(0,10);
+  const r     = loadTransportReport(today) || {};
+  const saved = !!r.submittedAt;
+  const v     = (k,def='')=> r[k]!==undefined ? r[k] : def;
+
+  return `
+  <div class="tr-report">
+    <div class="tr-report-hdr">
+      <h3>&#128652; Daily Transport Report</h3>
+      <span class="last-saved" id="tr-last-saved">
+        ${saved ? '&#9989; Last saved: '+new Date(r.submittedAt).toLocaleTimeString() : 'Not submitted today'}
+      </span>
+    </div>
+    <div class="tr-report-body">
+
+      <div class="tr-section">
+        <div class="tr-section-title">&#128662; Fleet Summary</div>
+        <div class="tr-fields">
+          <div class="tr-field"><label>Total Cab Users</label><input type="number" id="tr-cabUsers" min="0" value="${v('cabUsers',0)}" placeholder="0"/></div>
+          <div class="tr-field"><label>No. of Unique Cabs</label><input type="number" id="tr-uniqueCabs" min="0" value="${v('uniqueCabs',0)}" placeholder="0"/></div>
+          <div class="tr-field"><label>Total Sedan</label><input type="number" id="tr-sedan" min="0" value="${v('sedan',0)}" placeholder="0"/></div>
+          <div class="tr-field"><label>Total SUV</label><input type="number" id="tr-suv" min="0" value="${v('suv',0)}" placeholder="0"/></div>
+          <div class="tr-field"><label>New Cab Users</label><input type="number" id="tr-newCabUsers" min="0" value="${v('newCabUsers',0)}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="tr-section">
+        <div class="tr-section-title">&#128205; Routes &amp; Operations</div>
+        <div class="tr-fields">
+          <div class="tr-field"><label>Total Routes</label><input type="number" id="tr-routes" min="0" value="${v('routes',0)}" placeholder="0"/></div>
+          <div class="tr-field"><label>Escort Routes</label><input type="number" id="tr-escortRoutes" min="0" value="${v('escortRoutes',0)}" placeholder="0"/></div>
+          <div class="tr-field pct"><label>Vehicle Utilization %</label><input type="number" id="tr-vehicleUtil" min="0" max="100" value="${v('vehicleUtil',0)}" placeholder="0"/></div>
+          <div class="tr-field pct"><label>Cab Occupancy %</label><input type="number" id="tr-cabOccupancy" min="0" max="100" value="${v('cabOccupancy',0)}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="tr-section">
+        <div class="tr-section-title">&#9201; Performance KPIs</div>
+        <div class="tr-fields">
+          <div class="tr-field pct"><label>On Time Arrival (OTA) %</label><input type="number" id="tr-ota" min="0" max="100" value="${v('ota',0)}" placeholder="0"/></div>
+          <div class="tr-field pct"><label>On Time Departure (OTD) %</label><input type="number" id="tr-otd" min="0" max="100" value="${v('otd',0)}" placeholder="0"/></div>
+          <div class="tr-field pct"><label>On-time Pickup %</label><input type="number" id="tr-ontimePickup" min="0" max="100" value="${v('ontimePickup',0)}" placeholder="0"/></div>
+          <div class="tr-field pct"><label>No-show %</label><input type="number" id="tr-noShow" min="0" max="100" value="${v('noShow',0)}" placeholder="0"/></div>
+        </div>
+      </div>
+
+      <div class="tr-section">
+        <div class="tr-section-title">&#128115; Safety &amp; HR</div>
+        <div class="tr-fields">
+          <div class="tr-field"><label>Women Traveling Alone</label><input type="number" id="tr-womenAlone" min="0" value="${v('womenAlone',0)}" placeholder="0"/></div>
+          <div class="tr-field"><label>Night Shift Issues</label><input type="number" id="tr-nightShiftIssues" min="0" value="${v('nightShiftIssues',0)}" placeholder="0"/></div>
+          <div class="tr-field"><label>Emergency Escalations</label><input type="number" id="tr-emergencyEscalations" min="0" value="${v('emergencyEscalations',0)}" placeholder="0"/></div>
+          <div class="tr-field">
+            <label>Supervisor Present</label>
+            <select id="tr-supervisorPresent">
+              <option ${v('supervisorPresent','Yes')==='Yes'?'selected':''}>Yes</option>
+              <option ${v('supervisorPresent','Yes')==='No'?'selected':''}>No</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="tr-section">
+        <div class="tr-section-title">&#128196; Admin</div>
+        <div class="tr-fields">
+          <div class="tr-field">
+            <label>Billing Status</label>
+            <select id="tr-billingStatus">
+              <option ${v('billingStatus','Pending')==='Pending'?'selected':''}>Pending</option>
+              <option ${v('billingStatus','Pending')==='Submitted'?'selected':''}>Submitted</option>
+              <option ${v('billingStatus','Pending')==='Approved'?'selected':''}>Approved</option>
+              <option ${v('billingStatus','Pending')==='Rejected'?'selected':''}>Rejected</option>
+            </select>
+          </div>
+          <div class="tr-field" style="flex:3">
+            <label>Notes / Remarks</label>
+            <input type="text" id="tr-notes" value="${v('notes','')}" placeholder="Any remarks or issues for today..."/>
+          </div>
+        </div>
+      </div>
+
+      ${buildTicketMailSection('tr', r)}
+
+      <div class="tr-actions">
+        <button class="btn btn-teal" onclick="submitTransportReport()">&#10003; Submit Daily Report</button>
+        <button class="btn btn-export" onclick="exportTransportReport()">&#8595; Export Report</button>
+        ${saved ? `<span class="tr-submitted-tag">&#9989; Submitted today</span>` : ''}
+      </div>
+    </div>
+  </div>
+  `;
+}
+
+function g(id){ return document.getElementById(id); }
+function gv(id, fallback=0){ const el=g(id); return el ? (el.tagName==='SELECT'?el.value : (parseFloat(el.value)||fallback)) : fallback; }
+function gvs(id, fallback=''){ const el=g(id); return el ? el.value : fallback; }
+function gvb(id){ const el=g(id); return el ? el.checked : false; }
+
+// ─── SHARED TICKET & MAIL SECTION ────────────────────────
+function buildTicketMailSection(pfx, r){
+  const vn = (k, def=0)    => r && r[k] !== undefined ? r[k] : def;
+  const vb = (k)           => r && r[k] ? 'checked' : '';
+  return `
+  <div class="tm-wrap">
+    <div class="tm-wrap-title">🎫 Ticket Request &amp; 📧 Mail Check</div>
+    <div class="tm-body">
+      <div class="tm-col">
+        <div class="tm-col-title">🎫 Ticket Requests</div>
+        <div class="tm-fields">
+          <div class="tm-field"><label>Tickets Received</label><input type="number" id="${pfx}-tk-received"  min="0" value="${vn('tkReceived')}"  placeholder="0"/></div>
+          <div class="tm-field"><label>Tickets Pending</label> <input type="number" id="${pfx}-tk-pending"   min="0" value="${vn('tkPending')}"   placeholder="0"/></div>
+          <div class="tm-field"><label>Tickets Resolved</label><input type="number" id="${pfx}-tk-resolved"  min="0" value="${vn('tkResolved')}"  placeholder="0"/></div>
+          <div class="tm-field"><label>Escalated</label>       <input type="number" id="${pfx}-tk-escalated" min="0" value="${vn('tkEscalated')}" placeholder="0"/></div>
+        </div>
+        <div class="tm-checks">
+          <label class="tm-check-label"><input type="checkbox" id="${pfx}-tk-morning" ${vb('tkMorning')}/><span>Morning check done</span></label>
+          <label class="tm-check-label"><input type="checkbox" id="${pfx}-tk-evening" ${vb('tkEvening')}/><span>Evening check done</span></label>
+        </div>
+      </div>
+      <div class="tm-col">
+        <div class="tm-col-title">📧 Mail Check</div>
+        <div class="tm-fields">
+          <div class="tm-field"><label>Mails Received</label>  <input type="number" id="${pfx}-ml-received"  min="0" value="${vn('mlReceived')}"  placeholder="0"/></div>
+          <div class="tm-field"><label>Mails Responded</label> <input type="number" id="${pfx}-ml-responded" min="0" value="${vn('mlResponded')}" placeholder="0"/></div>
+          <div class="tm-field"><label>Mails Pending</label>   <input type="number" id="${pfx}-ml-pending"   min="0" value="${vn('mlPending')}"   placeholder="0"/></div>
+          <div class="tm-field"><label>Urgent Mails</label>    <input type="number" id="${pfx}-ml-urgent"    min="0" value="${vn('mlUrgent')}"    placeholder="0"/></div>
+        </div>
+        <div class="tm-checks">
+          <label class="tm-check-label"><input type="checkbox" id="${pfx}-ml-morning" ${vb('mlMorning')}/><span>Morning mail checked</span></label>
+          <label class="tm-check-label"><input type="checkbox" id="${pfx}-ml-evening" ${vb('mlEvening')}/><span>Evening mail checked</span></label>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function readTicketMail(pfx){
+  return {
+    tkReceived : gv(pfx+'-tk-received'),
+    tkPending  : gv(pfx+'-tk-pending'),
+    tkResolved : gv(pfx+'-tk-resolved'),
+    tkEscalated: gv(pfx+'-tk-escalated'),
+    tkMorning  : gvb(pfx+'-tk-morning'),
+    tkEvening  : gvb(pfx+'-tk-evening'),
+    mlReceived : gv(pfx+'-ml-received'),
+    mlResponded: gv(pfx+'-ml-responded'),
+    mlPending  : gv(pfx+'-ml-pending'),
+    mlUrgent   : gv(pfx+'-ml-urgent'),
+    mlMorning  : gvb(pfx+'-ml-morning'),
+    mlEvening  : gvb(pfx+'-ml-evening'),
+  };
+}
+
+function submitTransportReport(){
+  const today = new Date().toISOString().slice(0,10);
+  const data = {
+    date:                 today,
+    submittedAt:          Date.now(),
+    cabUsers:             gv('tr-cabUsers'),
+    uniqueCabs:           gv('tr-uniqueCabs'),
+    sedan:                gv('tr-sedan'),
+    suv:                  gv('tr-suv'),
+    newCabUsers:          gv('tr-newCabUsers'),
+    routes:               gv('tr-routes'),
+    escortRoutes:         gv('tr-escortRoutes'),
+    vehicleUtil:          gv('tr-vehicleUtil'),
+    cabOccupancy:         gv('tr-cabOccupancy'),
+    ota:                  gv('tr-ota'),
+    otd:                  gv('tr-otd'),
+    ontimePickup:         gv('tr-ontimePickup'),
+    noShow:               gv('tr-noShow'),
+    womenAlone:           gv('tr-womenAlone'),
+    nightShiftIssues:     gv('tr-nightShiftIssues'),
+    emergencyEscalations: gv('tr-emergencyEscalations'),
+    supervisorPresent:    gvs('tr-supervisorPresent','Yes'),
+    billingStatus:        gvs('tr-billingStatus','Pending'),
+    notes:                gvs('tr-notes',''),
+    ...readTicketMail('tr'),
+  };
+  await saveTransportReport(data);
+  toast('✔ Daily transport report submitted!');
+  renderExec();
+}
+
+function exportTransportReport(){
+  const today = new Date().toISOString().slice(0,10);
+  const r = loadTransportReport(today);
+  if(!r){ toast('No report for today yet. Submit first.'); return; }
+  const rows = [
+    ['Field','Value'],
+    ['Date', r.date],
+    ['Total Cab Users', r.cabUsers],
+    ['Total Routes', r.routes],
+    ['Total Sedan', r.sedan],
+    ['Total SUV', r.suv],
+    ['Unique Cabs', r.uniqueCabs],
+    ['New Cab Users', r.newCabUsers],
+    ['No-show %', r.noShow+'%'],
+    ['OTA %', r.ota+'%'],
+    ['OTD %', r.otd+'%'],
+    ['On-time Pickup %', r.ontimePickup+'%'],
+    ['Women Traveling Alone', r.womenAlone],
+    ['Escort Routes', r.escortRoutes],
+    ['Vehicle Utilization %', r.vehicleUtil+'%'],
+    ['Cab Occupancy %', r.cabOccupancy+'%'],
+    ['Billing Status', r.billingStatus],
+    ['Night Shift Issues', r.nightShiftIssues],
+    ['Emergency Escalations', r.emergencyEscalations],
+    ['Supervisor Present', r.supervisorPresent],
+    ['Notes', '"'+(r.notes||'')+'"'],
+  ];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,'+encodeURIComponent(csv);
+  a.download = 'transport_report_'+today+'.csv';
+  a.click();
+}
+
+// ─── ADD TASK MODAL ───────────────────────────────────────
+function openAddModal(){
+  const isLead = currentUser.id==='lead';
+  const sel = document.getElementById('am-assign-to');
+  sel.disabled = !isLead;
+  sel.style.opacity = isLead ? '1' : '0.65';
+  if(!isLead){
+    for(let o of sel.options){ if(o.value===currentUser.id){ o.selected=true; break; } }
+  } else if(activeTab!=='all'){
+    for(let o of sel.options){ if(o.value===activeTab){ o.selected=true; break; } }
+  }
+  document.getElementById('am-date').value    = new Date().toISOString().slice(0,10);
+  document.getElementById('am-title').value   = '';
+  document.getElementById('am-category').value= 'Purchase';
+  document.getElementById('am-priority').value= 'Medium';
+  document.getElementById('am-due').value     = '';
+  document.getElementById('am-status').value  = 'Pending';
+  document.getElementById('am-notes').value   = '';
+  document.getElementById('add-overlay').classList.add('open');
+  setTimeout(()=>document.getElementById('am-title').focus(),100);
+}
+
+function closeAddModal(){ document.getElementById('add-overlay').classList.remove('open'); }
+
+async function submitAddTask(){
+  const title = document.getElementById('am-title').value.trim();
+  if(!title){ toast('Please enter a task title.'); return; }
+  const assignTo  = document.getElementById('am-assign-to').value;
+  const assignee  = ROLES.find(r=>r.id===assignTo);
+  const newTask = {
+    id:         nextId(),
+    owner:      assignTo,
+    ownerLabel: assignee?assignee.label:assignTo,
+    title,
+    category:   document.getElementById('am-category').value,
+    priority:   document.getElementById('am-priority').value,
+    due:        document.getElementById('am-due').value,
+    dueDate:    document.getElementById('am-date').value,
+    assignedBy: currentUser.id==='lead'?'Admin Lead':currentUser.label,
+    notes:      document.getElementById('am-notes').value,
+    status:     document.getElementById('am-status').value,
+    date:       document.getElementById('am-date').value||new Date().toISOString().slice(0,10),
+    created:    Date.now()
+  };
+  tasksCache.unshift(newTask);
+  closeAddModal();
+  toast('✔ Task assigned to '+(assignee?assignee.label:assignTo));
+  renderApp();
+  const {error} = await db.from('tasks').insert(taskToDb(newTask));
+  if(error){ toast('⚠ Save failed: '+error.message); await fetchTasks(); renderApp(); }
+}
+
+// ─── TABLE ────────────────────────────────────────────────
+function buildTable(tasks, isLead){
+  const label = isLead?'Assign Task':'Add Task';
+  if(!tasks.length) return `<div class="table-wrap"><div class="no-tasks">📭 No tasks found. Use <strong>+ ${label}</strong> to get started.</div></div>`;
+  return `
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('id')">#</th>
+            ${isLead?`<th onclick="sortBy('ownerLabel')">Assigned To</th>`:''}
+            <th onclick="sortBy('title')">Task</th>
+            <th onclick="sortBy('category')">Category</th>
+            <th onclick="sortBy('priority')">Priority</th>
+            <th onclick="sortBy('dueDate')">Due Date</th>
+            <th onclick="sortBy('due')">Time</th>
+            <th onclick="sortBy('status')">Status</th>
+            <th>Notes</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${tasks.map(t=>`
+            <tr class="${t.status==='Completed'?'done-row':''}">
+              <td style="color:#aaa;font-size:0.78rem">${t.id}</td>
+              ${isLead?`<td><strong>${t.ownerLabel||''}</strong></td>`:''}
+              <td>
+                <strong>${t.title}</strong>
+                ${t.assignedBy?`<br><span style="font-size:0.73rem;color:#aaa">&#128203; by ${t.assignedBy}</span>`:''}
+              </td>
+              <td><span class="cat-badge cat-${t.category}">${t.category}</span></td>
+              <td><span class="pri-badge pri-${t.priority}">${t.priority}</span></td>
+              <td style="font-size:0.82rem;color:#555">${t.dueDate||t.date||'—'}</td>
+              <td style="font-size:0.82rem;color:#555">${t.due||'—'}</td>
+              <td>
+                <select class="status-sel s-${t.status.replace(' ','-')}" onchange="changeStatus(${t.id},this.value)">
+                  <option ${t.status==='Pending'?'selected':''}>Pending</option>
+                  <option ${t.status==='In Progress'?'selected':''}>In Progress</option>
+                  <option ${t.status==='Completed'?'selected':''}>Completed</option>
+                  <option ${t.status==='Blocked'?'selected':''}>Blocked</option>
+                </select>
+              </td>
+              <td style="max-width:160px;font-size:0.78rem;color:#666">${t.notes||'—'}</td>
+              <td style="white-space:nowrap">
+                <button class="icon-btn" title="Edit" onclick="openEdit(${t.id})">✏️</button>
+                <button class="icon-btn" title="Delete" onclick="deleteTask(${t.id})">🗑️</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>`;
+}
+
+// ─── TASK ACTIONS ─────────────────────────────────────────
+async function changeStatus(id,val){
+  const t = tasksCache.find(x=>x.id===id);
+  if(!t) return;
+  t.status = val;
+  renderApp();
+  toast('Status updated.');
+  const {error} = await db.from('tasks').update({status:val}).eq('id',String(id));
+  if(error){ toast('⚠ Sync error'); await fetchTasks(); renderApp(); }
+}
+async function deleteTask(id){
+  if(!confirm('Delete this task?')) return;
+  tasksCache = tasksCache.filter(t=>t.id!==id);
+  toast('Task deleted.'); renderApp();
+  const {error} = await db.from('tasks').delete().eq('id',String(id));
+  if(error){ toast('⚠ Delete failed'); await fetchTasks(); renderApp(); }
+}
+function openEdit(id){
+  const t=tasksCache.find(x=>x.id===id); if(!t) return;
+  editTaskId=id;
+  document.getElementById('em-title').value   =t.title;
+  document.getElementById('em-category').value=t.category;
+  document.getElementById('em-priority').value=t.priority;
+  document.getElementById('em-due').value     =t.due||'';
+  document.getElementById('em-status').value  =t.status;
+  document.getElementById('em-notes').value   =t.notes||'';
+  document.getElementById('edit-overlay').classList.add('open');
+}
+function closeEditModal(){document.getElementById('edit-overlay').classList.remove('open');editTaskId=null;}
+async function saveEditModal(){
+  if(!editTaskId) return;
+  const t = tasksCache.find(x=>x.id===editTaskId);
+  if(t){
+    t.title   =document.getElementById('em-title').value.trim()||t.title;
+    t.category=document.getElementById('em-category').value;
+    t.priority=document.getElementById('em-priority').value;
+    t.due     =document.getElementById('em-due').value;
+    t.status  =document.getElementById('em-status').value;
+    t.notes   =document.getElementById('em-notes').value;
+    toast('Task updated!');
+    closeEditModal(); renderApp();
+    const {error} = await db.from('tasks').update(taskToDb(t)).eq('id',String(t.id));
+    if(error){ toast('⚠ Sync error'); await fetchTasks(); renderApp(); }
+  } else { closeEditModal(); }
+}
+
+// ─── SORT ─────────────────────────────────────────────────
+function sortBy(k){ if(sortKey===k) sortAsc=!sortAsc; else{sortKey=k;sortAsc=true;} renderApp(); }
+
+// ─── CSV EXPORT ───────────────────────────────────────────
+function exportCSV(){
+  const tasks = currentUser.id==='lead'?tasksCache:tasksCache.filter(t=>t.owner===currentUser.id);
+  const hdr=['ID','Executive','Title','Category','Priority','Due Date','Due Time','Status','Notes'];
+  const rows=tasks.map(t=>[t.id,`"${t.ownerLabel}"`,`"${t.title}"`,t.category,t.priority,t.dueDate||t.date||'',t.due||'',t.status,`"${t.notes||''}"`]);
+  const csv=[hdr.join(','),...rows.map(r=>r.join(','))].join('\n');
+  const a=document.createElement('a');
+  a.href='data:text/csv,'+encodeURIComponent(csv);
+  a.download='admin_tasks_'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+}
+
+// ─── TOAST ────────────────────────────────────────────────
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+// ─── OVERLAY CLOSE ────────────────────────────────────────
+document.getElementById('edit-overlay').addEventListener('click',function(e){if(e.target===this)closeEditModal();});
+document.getElementById('add-overlay').addEventListener('click',function(e){if(e.target===this)closeAddModal();});
+document.getElementById('am-title').addEventListener('keydown',function(e){if(e.key==='Enter')submitAddTask();});
+</script>
+
+<footer>Admin Task Management Dashboard &bull; Built with Claude &bull; Data stored locally in browser</footer>
+</body>
+</html>
