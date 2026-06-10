@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Administration KPI Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      color: #333;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a237e, #283593);
+      color: white;
+      padding: 20px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    header h1 { font-size: 1.6rem; letter-spacing: 1px; }
+    header span { font-size: 0.85rem; opacity: 0.8; }
+
+    .summary-cards {
+      display: flex;
+      gap: 16px;
+      padding: 24px 30px 0;
+      flex-wrap: wrap;
+    }
+
+    .card {
+      flex: 1;
+      min-width: 160px;
+      background: white;
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      border-left: 5px solid #ccc;
+      transition: transform 0.2s;
+    }
+
+    .card:hover { transform: translateY(-3px); }
+    .card.green  { border-left-color: #43a047; }
+    .card.orange { border-left-color: #fb8c00; }
+    .card.red    { border-left-color: #e53935; }
+    .card.blue   { border-left-color: #1e88e5; }
+
+    .card h3 { font-size: 0.78rem; text-transform: uppercase; color: #888; margin-bottom: 6px; }
+    .card .val { font-size: 2rem; font-weight: 700; }
+    .card.green  .val { color: #43a047; }
+    .card.orange .val { color: #fb8c00; }
+    .card.red    .val { color: #e53935; }
+    .card.blue   .val { color: #1e88e5; }
+    .card p { font-size: 0.78rem; color: #999; margin-top: 4px; }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      padding: 20px 30px 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .controls input, .controls select {
+      padding: 8px 14px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .controls input:focus, .controls select:focus { border-color: #3949ab; }
+
+    .controls input { width: 240px; }
+
+    button.export-btn {
+      margin-left: auto;
+      background: #3949ab;
+      color: white;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      transition: background 0.2s;
+    }
+
+    button.export-btn:hover { background: #1a237e; }
+
+    .table-container {
+      margin: 10px 30px 30px;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    thead th {
+      background: #1a237e;
+      color: white;
+      padding: 13px 14px;
+      text-align: left;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    thead th:hover { background: #283593; }
+
+    thead th .sort-icon { margin-left: 4px; opacity: 0.6; font-size: 0.75rem; }
+
+    tbody tr { transition: background 0.15s; }
+    tbody tr:nth-child(even) { background: #f7f8fc; }
+    tbody tr:hover { background: #e8eaf6; }
+
+    tbody td { padding: 11px 14px; border-bottom: 1px solid #eee; vertical-align: middle; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .badge.on-track  { background: #e8f5e9; color: #2e7d32; }
+    .badge.exceeds   { background: #e3f2fd; color: #1565c0; }
+    .badge.below     { background: #fff3e0; color: #e65100; }
+    .badge.critical  { background: #fce4ec; color: #b71c1c; }
+
+    .trend { font-size: 1.1rem; }
+    .trend.up   { color: #43a047; }
+    .trend.down { color: #e53935; }
+    .trend.flat { color: #fb8c00; }
+
+    .progress-wrap { display: flex; align-items: center; gap: 8px; }
+    .progress-bar-bg {
+      flex: 1;
+      background: #e0e0e0;
+      border-radius: 6px;
+      height: 8px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 8px;
+      border-radius: 6px;
+      transition: width 0.4s;
+    }
+
+    .pct-label { font-size: 0.78rem; color: #666; min-width: 38px; text-align: right; }
+
+    .edit-btn {
+      background: none;
+      border: 1px solid #bbb;
+      border-radius: 5px;
+      padding: 3px 9px;
+      cursor: pointer;
+      font-size: 0.78rem;
+      color: #555;
+      transition: all 0.2s;
+    }
+
+    .edit-btn:hover { background: #3949ab; color: white; border-color: #3949ab; }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-overlay.active { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 12px;
+      padding: 28px 32px;
+      width: 420px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+    }
+
+    .modal h2 { margin-bottom: 18px; font-size: 1.1rem; color: #1a237e; }
+
+    .modal label { display: block; font-size: 0.82rem; color: #555; margin-bottom: 4px; margin-top: 12px; }
+
+    .modal input, .modal select {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+
+    .modal-actions button {
+      padding: 8px 20px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+
+    .btn-save { background: #3949ab; color: white; }
+    .btn-cancel { background: #eee; color: #333; }
+
+    .no-results { text-align: center; padding: 30px; color: #aaa; font-size: 0.95rem; }
+
+    footer {
+      text-align: center;
+      padding: 14px;
+      font-size: 0.78rem;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>&#128200; Administration KPI Dashboard</h1>
+    <span id="last-updated">Last updated: —</span>
+  </div>
+  <span id="current-date"></span>
+</header>
+
+<div class="summary-cards">
+  <div class="card green">
+    <h3>On Track / Exceeds</h3>
+    <div class="val" id="cnt-good">—</div>
+    <p>KPIs meeting target</p>
+  </div>
+  <div class="card orange">
+    <h3>Below Target</h3>
+    <div class="val" id="cnt-warn">—</div>
+    <p>KPIs needing attention</p>
+  </div>
+  <div class="card red">
+    <h3>Critical</h3>
+    <div class="val" id="cnt-crit">—</div>
+    <p>KPIs at risk</p>
+  </div>
+  <div class="card blue">
+    <h3>Total KPIs</h3>
+    <div class="val" id="cnt-total">—</div>
+    <p>Across all categories</p>
+  </div>
+</div>
+
+<div class="controls">
+  <input type="text" id="search" placeholder="&#128269; Search KPI name or category..." oninput="renderTable()"/>
+  <select id="filter-status" onchange="renderTable()">
+    <option value="">All Statuses</option>
+    <option value="on-track">On Track</option>
+    <option value="exceeds">Exceeds</option>
+    <option value="below">Below Target</option>
+    <option value="critical">Critical</option>
+  </select>
+  <select id="filter-category" onchange="renderTable()">
+    <option value="">All Categories</option>
+  </select>
+  <button class="export-btn" onclick="exportCSV()">&#8595; Export CSV</button>
+</div>
+
+<div class="table-container">
+  <table>
+    <thead>
+      <tr>
+        <th onclick="sortTable('id')">#<span class="sort-icon">&#8693;</span></th>
+        <th onclick="sortTable('name')">KPI Name<span class="sort-icon">&#8693;</span></th>
+        <th onclick="sortTable('category')">Category<span class="sort-icon">&#8693;</span></th>
+        <th onclick="sortTable('target')">Target<span class="sort-icon">&#8693;</span></th>
+        <th onclick="sortTable('actual')">Actual<span class="sort-icon">&#8693;</span></th>
+        <th>Achievement</th>
+        <th onclick="sortTable('status')">Status<span class="sort-icon">&#8693;</span></th>
+        <th onclick="sortTable('trend')">Trend<span class="sort-icon">&#8693;</span></th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="kpi-tbody"></tbody>
+  </table>
+  <div class="no-results" id="no-results" style="display:none;">No KPIs match your search.</div>
+</div>
+
+<footer>Administration KPI Dashboard &mdash; Built with Claude &bull; <span id="footer-date"></span></footer>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h2>&#9998; Edit KPI</h2>
+    <label>KPI Name</label>
+    <input type="text" id="edit-name"/>
+    <label>Category</label>
+    <input type="text" id="edit-category"/>
+    <label>Target</label>
+    <input type="text" id="edit-target"/>
+    <label>Actual</label>
+    <input type="number" step="0.1" id="edit-actual"/>
+    <label>Status</label>
+    <select id="edit-status">
+      <option value="on-track">On Track</option>
+      <option value="exceeds">Exceeds</option>
+      <option value="below">Below Target</option>
+      <option value="critical">Critical</option>
+    </select>
+    <label>Trend</label>
+    <select id="edit-trend">
+      <option value="up">&#8593; Improving</option>
+      <option value="flat">&#8594; Stable</option>
+      <option value="down">&#8595; Declining</option>
+    </select>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let kpiData = [
+    { id:1,  name:"Employee Headcount",        category:"HR",               target:"500",      actual:487,  targetVal:500,  status:"below",    trend:"down" },
+    { id:2,  name:"Staff Turnover Rate",        category:"HR",               target:"< 10%",    actual:8.5,  targetVal:10,   status:"on-track", trend:"flat" },
+    { id:3,  name:"Time to Fill Position",      category:"Recruitment",      target:"< 30 days",actual:28,   targetVal:30,   status:"on-track", trend:"up"   },
+    { id:4,  name:"Training Completion Rate",   category:"Learning & Dev",   target:"> 90%",    actual:85,   targetVal:90,   status:"below",    trend:"up"   },
+    { id:5,  name:"Budget Utilization",         category:"Finance",          target:"95–100%",  actual:92,   targetVal:100,  status:"below",    trend:"flat" },
+    { id:6,  name:"Cost per Employee ($)",      category:"Finance",          target:"< $5,000", actual:4800, targetVal:5000, status:"on-track", trend:"down" },
+    { id:7,  name:"Compliance Audit Score",     category:"Legal/Compliance", target:"> 95%",    actual:97,   targetVal:95,   status:"exceeds",  trend:"up"   },
+    { id:8,  name:"Contract Renewal Rate",      category:"Procurement",      target:"> 85%",    actual:88,   targetVal:85,   status:"on-track", trend:"up"   },
+    { id:9,  name:"Facilities Uptime",          category:"Operations",       target:"> 99%",    actual:98.5, targetVal:99,   status:"below",    trend:"flat" },
+    { id:10, name:"IT Ticket Resolution Time",  category:"IT Support",       target:"< 24 hrs", actual:22,   targetVal:24,   status:"on-track", trend:"down" },
+    { id:11, name:"Employee Satisfaction Index",category:"HR",               target:"> 80%",    actual:76,   targetVal:80,   status:"below",    trend:"up"   },
+    { id:12, name:"Policy Update Compliance",   category:"Admin",            target:"100%",     actual:95,   targetVal:100,  status:"below",    trend:"flat" },
+    { id:13, name:"Onboarding Completion Rate", category:"HR",               target:"> 95%",    actual:98,   targetVal:95,   status:"exceeds",  trend:"up"   },
+    { id:14, name:"Vendor SLA Adherence",       category:"Procurement",      target:"> 90%",    actual:87,   targetVal:90,   status:"below",    trend:"up"   },
+    { id:15, name:"Office Space Utilization",   category:"Operations",       target:"75–85%",   actual:72,   targetVal:85,   status:"critical", trend:"down" },
+  ];
+
+  let sortKey = 'id';
+  let sortAsc = true;
+  let editIndex = null;
+
+  const statusLabel = { "on-track":"On Track","exceeds":"Exceeds","below":"Below Target","critical":"Critical" };
+  const trendIcon   = { up:"&#8593;", flat:"&#8594;", down:"&#8595;" };
+  const trendLabel  = { up:"Improving", flat:"Stable", down:"Declining" };
+
+  function getColor(pct) {
+    if (pct >= 100) return '#1e88e5';
+    if (pct >= 90)  return '#43a047';
+    if (pct >= 75)  return '#fb8c00';
+    return '#e53935';
+  }
+
+  function renderTable() {
+    const search   = document.getElementById('search').value.toLowerCase();
+    const fStatus  = document.getElementById('filter-status').value;
+    const fCat     = document.getElementById('filter-category').value;
+
+    let data = kpiData.filter(k => {
+      const matchSearch = k.name.toLowerCase().includes(search) || k.category.toLowerCase().includes(search);
+      const matchStatus = !fStatus || k.status === fStatus;
+      const matchCat    = !fCat    || k.category === fCat;
+      return matchSearch && matchStatus && matchCat;
+    });
+
+    data = [...data].sort((a, b) => {
+      let va = a[sortKey], vb = b[sortKey];
+      if (typeof va === 'string') va = va.toLowerCase();
+      if (typeof vb === 'string') vb = vb.toLowerCase();
+      return sortAsc ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+    });
+
+    const tbody = document.getElementById('kpi-tbody');
+    tbody.innerHTML = '';
+
+    if (data.length === 0) {
+      document.getElementById('no-results').style.display = 'block';
+    } else {
+      document.getElementById('no-results').style.display = 'none';
+    }
+
+    data.forEach(k => {
+      const pct   = Math.min(Math.round((k.actual / k.targetVal) * 100), 120);
+      const color = getColor(pct);
+      const origIdx = kpiData.indexOf(k);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${k.id}</td>
+        <td><strong>${k.name}</strong></td>
+        <td>${k.category}</td>
+        <td>${k.target}</td>
+        <td>${k.actual}</td>
+        <td>
+          <div class="progress-wrap">
+            <div class="progress-bar-bg">
+              <div class="progress-bar" style="width:${Math.min(pct,100)}%;background:${color}"></div>
+            </div>
+            <span class="pct-label">${pct}%</span>
+          </div>
+        </td>
+        <td><span class="badge ${k.status}">${statusLabel[k.status]}</span></td>
+        <td><span class="trend ${k.trend}" title="${trendLabel[k.trend]}">${trendIcon[k.trend]}</span></td>
+        <td><button class="edit-btn" onclick="openModal(${origIdx})">Edit</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    updateSummary();
+  }
+
+  function updateSummary() {
+    const good  = kpiData.filter(k => k.status === 'on-track' || k.status === 'exceeds').length;
+    const warn  = kpiData.filter(k => k.status === 'below').length;
+    const crit  = kpiData.filter(k => k.status === 'critical').length;
+    document.getElementById('cnt-good').textContent  = good;
+    document.getElementById('cnt-warn').textContent  = warn;
+    document.getElementById('cnt-crit').textContent  = crit;
+    document.getElementById('cnt-total').textContent = kpiData.length;
+  }
+
+  function populateCategoryFilter() {
+    const cats = [...new Set(kpiData.map(k => k.category))].sort();
+    const sel = document.getElementById('filter-category');
+    cats.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      sel.appendChild(opt);
+    });
+  }
+
+  function sortTable(key) {
+    if (sortKey === key) sortAsc = !sortAsc;
+    else { sortKey = key; sortAsc = true; }
+    renderTable();
+  }
+
+  function openModal(idx) {
+    editIndex = idx;
+    const k = kpiData[idx];
+    document.getElementById('edit-name').value     = k.name;
+    document.getElementById('edit-category').value = k.category;
+    document.getElementById('edit-target').value   = k.target;
+    document.getElementById('edit-actual').value   = k.actual;
+    document.getElementById('edit-status').value   = k.status;
+    document.getElementById('edit-trend').value    = k.trend;
+    document.getElementById('modal-overlay').classList.add('active');
+  }
+
+  function closeModal() {
+    document.getElementById('modal-overlay').classList.remove('active');
+    editIndex = null;
+  }
+
+  function saveEdit() {
+    if (editIndex === null) return;
+    const k = kpiData[editIndex];
+    k.name     = document.getElementById('edit-name').value;
+    k.category = document.getElementById('edit-category').value;
+    k.target   = document.getElementById('edit-target').value;
+    k.actual   = parseFloat(document.getElementById('edit-actual').value) || 0;
+    k.status   = document.getElementById('edit-status').value;
+    k.trend    = document.getElementById('edit-trend').value;
+    document.getElementById('last-updated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+    closeModal();
+    renderTable();
+  }
+
+  function exportCSV() {
+    const headers = ['ID','KPI Name','Category','Target','Actual','Status','Trend'];
+    const rows = kpiData.map(k => [
+      k.id, `"${k.name}"`, `"${k.category}"`, `"${k.target}"`,
+      k.actual, statusLabel[k.status], trendLabel[k.trend]
+    ]);
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = 'admin_kpi_dashboard.csv'; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Close modal on overlay click
+  document.getElementById('modal-overlay').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+  });
+
+  // Init
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  document.getElementById('current-date').textContent = dateStr;
+  document.getElementById('footer-date').textContent  = now.getFullYear();
+  document.getElementById('last-updated').textContent = 'Last updated: ' + now.toLocaleTimeString();
+
+  populateCategoryFilter();
+  renderTable();
+</script>
+</body>
+</html>
